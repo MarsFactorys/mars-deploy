@@ -134,7 +134,7 @@ public class ProjectController {
         List<Object> serverIdsObj = (List<Object>) params.get("serverIds");
         if (serverIdsObj != null && !serverIdsObj.isEmpty()) {
             List<Long> serverIds = serverIdsObj.stream()
-                    .map(id -> id instanceof Integer ? ((Integer) id).longValue() : (Long) id)
+                    .map(id -> Long.valueOf(id.toString()))
                     .collect(Collectors.toList());
             projectServerService.assignServers(project.getId(), serverIds);
         }
