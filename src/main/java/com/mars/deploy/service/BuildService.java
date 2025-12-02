@@ -10,6 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import org.springframework.scheduling.annotation.Scheduled;
+
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -180,5 +183,63 @@ public class BuildService extends ServiceImpl<BuildMapper, Build> {
         }
         
         return backupList;
+    }
+    
+    /**
+     * 定时任务：每隔1分钟检查超时的构建任务
+     * 如果构建任务运行超过10分钟还未完成，则标记为失败
+     */
+    @Scheduled(fixedRate = 60000) // 每60秒执行一次
+    public void checkTimeoutBuilds() {
+        log.info("开始检查超时构建任务...");
+        
+        // 查询所有状态为 RUNNING 或 PENDING 的构建记录
+        List<Build> runningBuilds = this.lambdaQuery()
+                .in(Build::getStatus, "RUNNING", "PENDING")
+                .list();
+        
+        if (runningBuilds.isEmpty()) {
+            log.debug("没有正在运行的构建任务");
+            return;
+        }
+        
+        LocalDateTime now = LocalDateTime.now();
+        int timeoutCount = 0;
+        
+        for (Build build : runningBuilds) {
+            // 获取构建开始时间，如果没有开始时间则使用创建时间
+            LocalDateTime checkTime = build.getStartTime() != null ? build.getStartTime() : build.getCreateTime();
+            
+            if (checkTime == null) {
+                continue;
+            }
+            
+            // 检查是否超过10分钟
+            if (checkTime.plusMinutes(10).isBefore(now)) {
+                log.warn("构建任务 {} 超时，开始时间: {}，当前时间: {}，标记为失败", 
+                        build.getId(), checkTime, now);
+                
+                // 更新状态为失败
+                build.setStatus("FAILED");
+                build.setEndTime(now);
+                
+                // 计算持续时间（秒）
+                if (build.getStartTime() != null) {
+                    long duration = java.time.Duration.between(build.getStartTime(), now).getSeconds();
+                    build.setDuration(duration);
+                }
+                
+                // 追加超时日志
+                String timeoutLog = "\n\n[系统] 构建超时（超过10分钟），已自动标记为失败";
+                build.setLog(build.getLog() != null ? build.getLog() + timeoutLog : timeoutLog);
+                
+                this.updateById(build);
+                timeoutCount++;
+            }
+        }
+        
+        if (timeoutCount > 0) {
+            log.info("本次检查发现 {} 个超时构建任务，已标记为失败", timeoutCount);
+        }
     }
 }
