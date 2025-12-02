@@ -241,6 +241,7 @@
         >
           <template #default>
             <n-space vertical size="small" style="margin-top: 8px;">
+              <n-text depth="2">• 默认SQLite：开箱即用，无需配置MySQL，轻量化部署更简单</n-text>
               <n-text depth="2">• 多环境部署：支持开发、测试、生产等多环境分项目管理与部署</n-text>
               <n-text depth="2">• 版本回退：Java项目支持一键回退到任意历史版本，弹窗选择备份文件后执行</n-text>
               <n-text depth="2">• 自动备份：每次部署自动备份jar包，使用时间戳命名（yyyy-MM-dd_HH_mm_ss）</n-text>
