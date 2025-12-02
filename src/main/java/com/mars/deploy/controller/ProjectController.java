@@ -43,7 +43,8 @@ public class ProjectController {
     public Result<Page<Project>> list(
             @RequestParam(defaultValue = "1") Integer current,
             @RequestParam(defaultValue = "10") Integer size,
-            @RequestParam(required = false) String name) {
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String env) {
         
         Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
         Page<Project> page = new Page<>(current, size);
@@ -65,6 +66,11 @@ public class ProjectController {
         
         if (name != null && !name.isEmpty()) {
             wrapper.like(Project::getName, name);
+        }
+        
+        // 环境筛选
+        if (env != null && !env.isEmpty() && !"all".equals(env)) {
+            wrapper.eq(Project::getEnv, env);
         }
         
         wrapper.orderByDesc(Project::getCreateTime);
@@ -119,6 +125,7 @@ public class ProjectController {
         project.setDeployScript((String) params.get("deployScript"));
         project.setDeployPath((String) params.get("deployPath"));
         project.setAppPort(params.get("appPort") != null ? (Integer) params.get("appPort") : 8080);
+        project.setEnv(params.get("env") != null ? (String) params.get("env") : "development");
         
         projectService.save(project);
         
@@ -164,6 +171,7 @@ public class ProjectController {
         project.setDeployScript((String) params.get("deployScript"));
         project.setDeployPath((String) params.get("deployPath"));
         project.setAppPort(params.get("appPort") != null ? (Integer) params.get("appPort") : 8080);
+        project.setEnv(params.get("env") != null ? (String) params.get("env") : project.getEnv());
         
         projectService.updateById(project);
         
@@ -291,5 +299,44 @@ public class ProjectController {
         
         projectMemberService.removeMember(projectId, memberId);
         return Result.success("移除成功");
+    }
+    
+    /**
+     * 获取所有环境列表
+     */
+    @GetMapping("/envs")
+    public Result<List<String>> getEnvs() {
+        Long userId = Long.parseLong(StpUtil.getLoginIdAsString());
+        
+        LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<>();
+        
+        // 根据用户角色过滤项目
+        boolean isAdmin = userRoleService.hasRole(userId, "ADMIN");
+        boolean isProjectAdmin = userRoleService.hasRole(userId, "PROJECT_ADMIN");
+        
+        if (!isAdmin && !isProjectAdmin) {
+            List<Long> projectIds = projectMemberService.getUserProjectIds(userId);
+            if (projectIds.isEmpty()) {
+                return Result.success(List.of("development", "test", "production"));
+            }
+            wrapper.in(Project::getId, projectIds);
+        }
+        
+        wrapper.select(Project::getEnv)
+               .groupBy(Project::getEnv);
+        
+        List<Project> projects = projectService.list(wrapper);
+        List<String> envs = projects.stream()
+                .map(Project::getEnv)
+                .filter(env -> env != null && !env.isEmpty())
+                .distinct()
+                .collect(Collectors.toList());
+        
+        // 确保基本环境始终存在
+        if (!envs.contains("development")) envs.add(0, "development");
+        if (!envs.contains("test")) envs.add("test");
+        if (!envs.contains("production")) envs.add("production");
+        
+        return Result.success(envs);
     }
 }

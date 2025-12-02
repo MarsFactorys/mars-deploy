@@ -1,26 +1,40 @@
 <template>
   <div class="project-list">
     <div class="toolbar">
-      <n-space>
-        <n-input
-          v-model:value="searchName"
-          placeholder="搜索项目名称"
-          clearable
-          style="width: 250px"
-          @keyup.enter="loadData"
-        >
-          <template #suffix>
-            <n-button text @click="loadData">
-              <n-icon><SearchSharp /></n-icon>
-            </n-button>
-          </template>
-        </n-input>
-        <n-button  type="primary" @click="showModal()">
-          <template #icon>
-            <n-icon><AddSharp /></n-icon>
-          </template>
-          新增项目
-        </n-button>
+      <n-space vertical :size="16">
+        <!-- 环境切换和搜索 -->
+        <n-space>
+          <n-input
+            v-model:value="searchName"
+            placeholder="搜索项目名称"
+            clearable
+            style="width: 250px"
+            @keyup.enter="loadData"
+          >
+            <template #suffix>
+              <n-button text @click="loadData">
+                <n-icon><SearchSharp /></n-icon>
+              </n-button>
+            </template>
+          </n-input>
+          <n-button  type="primary" @click="showModal()">
+            <template #icon>
+              <n-icon><AddSharp /></n-icon>
+            </template>
+            新增项目
+          </n-button>
+        </n-space>
+        
+        <!-- 环境筛选Tab -->
+        <n-tabs v-model:value="currentEnv" type="line" @update:value="handleEnvChange">
+          <n-tab name="all" tab="全部" />
+          <n-tab 
+            v-for="env in envList" 
+            :key="env" 
+            :name="env" 
+            :tab="getEnvLabel(env)" 
+          />
+        </n-tabs>
       </n-space>
     </div>
     
@@ -41,7 +55,7 @@
                   </n-icon>
                   <div>
                     <div style="font-size: 16px; font-weight: 600;">{{ project.name }}</div>
-                    <n-text depth="3" style="font-size: 12px;">ID: {{ project.id }}</n-text>
+                    <n-text depth="3" style="font-size: 12px;">{{ project.description }}</n-text>
                   </div>
                 </div>
                 <n-tag :type="project.projectType === 'JAVA' ? 'info' : 'success'" size="small">
@@ -52,17 +66,18 @@
             
             <!-- 卡片内容 -->
             <n-space vertical :size="12">
-              <div v-if="project.description" class="project-info-item">
-                <n-text depth="3">项目描述：</n-text>
-                <n-text>{{ project.description }}</n-text>
-              </div>
-              <div class="project-info-item" style="display: flex;flex-direction: row">
+
+              <div class="project-info-item">
                 <n-text depth="3">Git地址：</n-text>
                 <n-text>{{ project.gitUrl }}</n-text>
               </div>
               <div class="project-info-item">
                 <n-text depth="3">分支：</n-text>
                 <n-tag size="small" type="warning">{{ project.branch }}</n-tag>
+              </div>
+              <div class="project-info-item">
+                <n-text depth="3">环境：</n-text>
+                <n-tag size="small" :type="getEnvType(project.env)">{{ getEnvLabel(project.env || 'development') }}</n-tag>
               </div>
               <div class="project-info-item">
                 <n-text depth="3">创建时间：</n-text>
@@ -187,6 +202,16 @@
             :options="projectTypeOptions" 
             placeholder="请选择项目类型"
             @update:value="handleProjectTypeChange"
+          />
+        </n-form-item>
+        
+        <n-form-item label="环境" path="env">
+          <n-select 
+            v-model:value="formState.env" 
+            :options="envOptions" 
+            tag
+            filterable
+            placeholder="请选择或自定义环境"
           />
         </n-form-item>
         
@@ -322,7 +347,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed, h } from 'vue'
 import { useRouter } from 'vue-router'
-import { useMessage, NButton, NSpace, NTag, NPopconfirm, NSelect, NPagination, NEmpty, NEllipsis, NList, NListItem, NThing, NRadio, NSpin } from 'naive-ui'
+import { useMessage, NButton, NSpace, NTag, NPopconfirm, NSelect, NPagination, NEmpty, NEllipsis, NList, NListItem, NThing, NRadio, NSpin, NTabs, NTab } from 'naive-ui'
 import { SearchSharp, AddSharp, RocketSharp, CreateSharp, TrashSharp, PeopleSharp, PlayCircleSharp, LogoVue, LeafSharp, TimeSharp } from '@vicons/ionicons5'
 import { getProjectList, getProject, addProject, updateProject, deleteProject, getProjectMembers, assignProjectMembers } from '@/api/project'
 import { getServerList } from '@/api/server'
@@ -348,6 +373,8 @@ const projectMembers = ref([])
 const backupList = ref([])
 const loadingBackups = ref(false)
 const selectedBackup = ref(null)
+const currentEnv = ref('all')
+const envList = ref([])
 
 const pagination = reactive({
   page: 1,
@@ -383,6 +410,13 @@ const buildDirOptions = [
 
 const serverOptions = ref([])
 
+// 环境选项
+const envOptions = ref([
+  { label: '开发环境', value: 'development' },
+  { label: '测试环境', value: 'test' },
+  { label: '生产环境', value: 'production' }
+])
+
 // 权限计算
 const isAdmin = computed(() => userPermissions.value.includes('ADMIN'))
 const isProjectAdmin = computed(() => 
@@ -404,7 +438,8 @@ const formState = reactive({
   autoDeploy: 0,
   deployScript: '',
   deployPath: '/home/deploy/',
-  appPort: 8080
+  appPort: 8080,
+  env: 'development'
 })
 
 const rules = {
@@ -426,6 +461,10 @@ const loadData = async () => {
     
     if (searchName.value) {
       params.name = searchName.value
+    }
+    
+    if (currentEnv.value && currentEnv.value !== 'all') {
+      params.env = currentEnv.value
     }
     
     const data = await getProjectList(params)
@@ -487,7 +526,8 @@ const showModal = async (record) => {
         autoDeploy: project.autoDeploy != null ? project.autoDeploy : 0,
         deployScript: project.deployScript || generateDefaultDeployScript(project.projectType),
         deployPath: project.deployPath || '/home/deploy/',
-        appPort: project.appPort || 8080
+        appPort: project.appPort || 8080,
+        env: project.env || 'development'
       })
     } catch (error) {
       console.error('获取项目详情失败:', error)
@@ -509,7 +549,8 @@ const showModal = async (record) => {
       autoDeploy: 0,
       deployScript: generateDefaultDeployScript('JAVA'),
       deployPath: '/home/deploy/',
-      appPort: 8080
+      appPort: 8080,
+      env: 'development'
     })
   }
   visible.value = true
@@ -979,10 +1020,55 @@ const handleRollback = async () => {
   }
 }
 
+// 加载环境列表
+const loadEnvs = async () => {
+  try {
+    const response = await fetch('/api/project/envs', {
+      headers: {
+        'Authorization': `${localStorage.getItem('token')}`
+      }
+    })
+    const result = await response.json()
+    if (result.code === 200) {
+      envList.value = result.data || []
+    }
+  } catch (error) {
+    console.error('加载环境列表失败:', error)
+  }
+}
+
+// 环境切换
+const handleEnvChange = (env) => {
+  currentEnv.value = env
+  pagination.page = 1
+  loadData()
+}
+
+// 获取环境标签
+const getEnvLabel = (env) => {
+  const envMap = {
+    'development': '开发环境',
+    'test': '测试环境',
+    'production': '生产环境'
+  }
+  return envMap[env] || env
+}
+
+// 获取环境Tag类型
+const getEnvType = (env) => {
+  const typeMap = {
+    'development': 'info',
+    'test': 'warning',
+    'production': 'error'
+  }
+  return typeMap[env] || 'default'
+}
+
 onMounted(() => {
   loadUserPermissions()
   loadData()
   loadServers()
+  loadEnvs()
 })
 </script>
 
@@ -1004,10 +1090,7 @@ onMounted(() => {
   border-radius: 8px;
 }
 
-.project-card:hover {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-  transform: translateY(-4px);
-}
+
 
 .project-info-item {
   display: flex;
