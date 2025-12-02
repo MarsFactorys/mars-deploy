@@ -77,19 +77,34 @@
             <!-- 卡片底部操作 -->
             <template #footer>
               <n-space justify="space-between">
-                <!-- 部署按钮 -->
-                <n-popconfirm
-                  v-if="isProjectAdmin || userPermissions.includes('DEVELOPER')"
-                  @positive-click="triggerBuildAction(project.id)"
-                >
-                  <template #trigger>
-                    <n-button secondary size="small" type="primary">
-                      <template #icon><n-icon><PlayCircleSharp /></n-icon></template>
-                      立即构建
-                    </n-button>
-                  </template>
-                  确定要部署该项目吗？
-                </n-popconfirm>
+                <!-- 左侧按钮组 -->
+                <n-space :size="8">
+                  <!-- 部署按钮 -->
+                  <n-popconfirm
+                    v-if="isProjectAdmin || userPermissions.includes('DEVELOPER')"
+                    @positive-click="triggerBuildAction(project.id)"
+                  >
+                    <template #trigger>
+                      <n-button secondary size="small" type="primary">
+                        <template #icon><n-icon><PlayCircleSharp /></n-icon></template>
+                        立即构建
+                      </n-button>
+                    </template>
+                    确定要部署该项目吗？
+                  </n-popconfirm>
+                  
+                  <!-- 回退版本按钮（仅Java项目） -->
+                  <n-button 
+                    v-if="(isProjectAdmin || userPermissions.includes('DEVELOPER')) && project.autoDeploy === 1 && project.projectType === 'JAVA'"
+                    secondary 
+                    size="small" 
+                    type="warning" 
+                    @click="showRollbackModal(project.id)"
+                  >
+                    <template #icon><n-icon><TimeSharp /></n-icon></template>
+                    回退
+                  </n-button>
+                </n-space>
                 
                 <!-- 管理按钮组 -->
                 <n-space v-if="canManageProject" :size="8">
@@ -259,17 +274,59 @@
         </n-space>
       </template>
     </n-modal>
+    
+    <!-- 版本回退弹窗 -->
+    <n-modal v-model:show="rollbackVisible" title="选择要回退的版本" preset="dialog" style="width: 700px" :show-icon="false">
+      <n-spin :show="loadingBackups">
+        <n-empty v-if="!loadingBackups && backupList.length === 0" description="暂无备份版本" />
+        
+        <n-list v-else bordered>
+          <n-list-item 
+            v-for="(backup, index) in backupList" 
+            :key="index"
+            style="cursor: pointer;"
+            :class="{ 'selected-backup': selectedBackup === backup.fileName }"
+            @click="selectedBackup = backup.fileName"
+          >
+            <template #prefix>
+              <n-radio :checked="selectedBackup === backup.fileName" />
+            </template>
+            <n-thing>
+              <template #header>
+                <n-text strong>{{ backup.fileName }}</n-text>
+              </template>
+              <template #description>
+                <n-text depth="3">备份时间: {{ backup.date }}</n-text>
+              </template>
+            </n-thing>
+          </n-list-item>
+        </n-list>
+      </n-spin>
+      
+      <template #action>
+        <n-space>
+          <n-button @click="rollbackVisible = false">取消</n-button>
+          <n-button 
+            type="warning" 
+            :disabled="!selectedBackup" 
+            @click="handleRollback"
+          >
+            确认回退
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted, computed, h } from 'vue'
 import { useRouter } from 'vue-router'
-import { useMessage, NButton, NSpace, NTag, NPopconfirm, NSelect, NPagination, NEmpty, NEllipsis } from 'naive-ui'
-import { SearchSharp, AddSharp, RocketSharp, CreateSharp, TrashSharp, PeopleSharp, PlayCircleSharp, LogoVue, LeafSharp } from '@vicons/ionicons5'
+import { useMessage, NButton, NSpace, NTag, NPopconfirm, NSelect, NPagination, NEmpty, NEllipsis, NList, NListItem, NThing, NRadio, NSpin } from 'naive-ui'
+import { SearchSharp, AddSharp, RocketSharp, CreateSharp, TrashSharp, PeopleSharp, PlayCircleSharp, LogoVue, LeafSharp, TimeSharp } from '@vicons/ionicons5'
 import { getProjectList, getProject, addProject, updateProject, deleteProject, getProjectMembers, assignProjectMembers } from '@/api/project'
 import { getServerList } from '@/api/server'
-import { triggerBuild } from '@/api/build'
+import { triggerBuild, getBackupList, rollbackBuild } from '@/api/build'
 import { getCurrentUser, getUserList } from '@/api/user'
 
 const router = useRouter()
@@ -277,6 +334,7 @@ const message = useMessage()
 const loading = ref(false)
 const visible = ref(false)
 const memberVisible = ref(false)
+const rollbackVisible = ref(false)
 const currentProjectId = ref(null)
 const editId = ref(null)
 const searchName = ref('')
@@ -287,6 +345,9 @@ const servers = ref([])
 const userPermissions = ref([])
 const allUsers = ref([])
 const projectMembers = ref([])
+const backupList = ref([])
+const loadingBackups = ref(false)
+const selectedBackup = ref(null)
 
 const pagination = reactive({
   page: 1,
@@ -645,49 +706,20 @@ fi
 
 sleep 2
 
-# 2. 查找所有jar文件
+# 2. 查找新上传的jar（备份操作已在上传前完成）
 echo "[步骤2] 查找jar文件..."
-JAR_FILES=(\$(ls -t \$DEPLOY_DIR/*.jar 2>/dev/null | grep -v '\\.bak\$'))
-JAR_COUNT=\${#JAR_FILES[@]}
+JAR_FILE=\$(ls -t \$DEPLOY_DIR/*.jar 2>/dev/null | grep -v '\\.bak\$' | head -n 1)
 
-if [ \$JAR_COUNT -eq 0 ]; then
-  echo "错误: 未找到jar文件"
-  exit 1
-fi
-
-echo "找到 \$JAR_COUNT 个jar文件"
-
-# 3. 备份旧版本（保留最新的，备份其他的）
-echo "[步骤3] 备份旧版本..."
-if [ \$JAR_COUNT -gt 1 ]; then
-  # 跳过第一个（最新的），备份其他的
-  for ((i=1; i<\$JAR_COUNT; i++)); do
-    OLD_JAR="\${JAR_FILES[i]}"
-    OLD_JAR_NAME=\$(basename "\$OLD_JAR")
-    BACKUP_NAME="\${OLD_JAR_NAME%.jar}_\$(date +%Y%m%d_%H%M%S).jar.bak"
-    mv "\$OLD_JAR" "\$DEPLOY_DIR/\$BACKUP_NAME"
-    echo "已备份: \$OLD_JAR_NAME -> \$BACKUP_NAME"
-  done
-  # 保留最近3个备份
-  ls -t \$DEPLOY_DIR/*.jar.bak 2>/dev/null | tail -n +4 | xargs rm -f 2>/dev/null
-else
-  echo "只有一个jar文件，无需备份"
-fi
-
-# 4. 使用最新的jar
-echo "[步骤4] 准备新版本..."
-JAR_FILE="\${JAR_FILES[0]}"
-
-if [ ! -f "\$JAR_FILE" ]; then
-  echo "错误: 未找到jar文件"
+if [ -z "\$JAR_FILE" ] || [ ! -f "\$JAR_FILE" ]; then
+  echo "错误: 未找到可用的jar文件"
   exit 1
 fi
 
 JAR_NAME=\$(basename "\$JAR_FILE")
 echo "找到jar文件: \$JAR_NAME"
 
-# 5. 启动新应用
-echo "[步骤5] 正在启动应用..."
+# 3. 启动新应用
+echo "[步骤3] 正在启动应用..."
 cd \$DEPLOY_DIR
 
 # 清空旧日志
@@ -701,8 +733,8 @@ echo "应用已启动，PID: \$NEW_PID"
 echo "JAR文件: \$JAR_NAME"
 echo "日志文件: \$LOG_FILE"
 
-# 6. 等待应用启动并实时显示日志
-echo "[步骤6] 等待应用启动..."
+# 4. 等待应用启动并实时显示日志
+echo "[步骤4] 等待应用启动..."
 echo "----------------------------------------"
 echo "应用启动日志："
 echo "----------------------------------------"
@@ -909,6 +941,44 @@ const saveMember = async () => {
   }
 }
 
+const showRollbackModal = async (projectId) => {
+  currentProjectId.value = projectId
+  selectedBackup.value = null
+  rollbackVisible.value = true
+  
+  try {
+    loadingBackups.value = true
+    const data = await getBackupList(projectId)
+    backupList.value = data || []
+  } catch (error) {
+    message.error('加载备份列表失败')
+    console.error(error)
+  } finally {
+    loadingBackups.value = false
+  }
+}
+
+const handleRollback = async () => {
+  if (!selectedBackup.value) {
+    message.error('请选择要回退的版本')
+    return
+  }
+  
+  try {
+    const data = await rollbackBuild({
+      projectId: currentProjectId.value,
+      backupFileName: selectedBackup.value
+    })
+    message.success('回退任务已创建，正在跳转...')
+    rollbackVisible.value = false
+    // 跳转到构建详情页，实时查看回退日志
+    router.push(`/build-detail/${data.buildId}`)
+  } catch (error) {
+    console.error(error)
+    message.error('回退失败')
+  }
+}
+
 onMounted(() => {
   loadUserPermissions()
   loadData()
@@ -944,5 +1014,10 @@ onMounted(() => {
   align-items: flex-start;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.selected-backup {
+  background-color: rgba(24, 160, 88, 0.1);
+  border-left: 3px solid #18a058;
 }
 </style>

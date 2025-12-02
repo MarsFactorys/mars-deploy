@@ -10,6 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 @Slf4j
 @Service
 public class BuildService extends ServiceImpl<BuildMapper, Build> {
@@ -20,6 +25,12 @@ public class BuildService extends ServiceImpl<BuildMapper, Build> {
     @Autowired
     @Lazy
     private BuildExecutorService buildExecutorService;
+    
+    @Autowired
+    private ProjectServerService projectServerService;
+    
+    @Autowired
+    private ServerService serverService;
     
     /**
      * 触发构建
@@ -41,5 +52,133 @@ public class BuildService extends ServiceImpl<BuildMapper, Build> {
         buildExecutorService.executeBuild(build.getId());
         
         return build.getId();
+    }
+    
+    /**
+     * 版本回退：从备份文件回退到指定的构建版本
+     */
+    public Long rollbackToBuild(Long buildId) {
+        Build originalBuild = this.getById(buildId);
+        if (originalBuild == null) {
+            throw new RuntimeException("原始构建记录不存在");
+        }
+        
+        Project project = projectService.getById(originalBuild.getProjectId());
+        if (project == null) {
+            throw new RuntimeException("项目不存在");
+        }
+        
+        // 创建新的构建记录（标记为回退操作）
+        Build build = new Build();
+        build.setProjectId(project.getId());
+        build.setStatus("PENDING");
+        build.setTriggerBy(StpUtil.getLoginIdAsString());
+        this.save(build);
+        
+        // 异步执行回退
+        buildExecutorService.executeRollback(build.getId(), buildId);
+        
+        return build.getId();
+    }
+    
+    /**
+     * 版本回退：根据备份文件名回退
+     */
+    public Long rollbackToBackup(Long projectId, String backupFileName) {
+        Project project = projectService.getById(projectId);
+        if (project == null) {
+            throw new RuntimeException("项目不存在");
+        }
+        
+        // 创建新的构建记录（标记为回退操作）
+        Build build = new Build();
+        build.setProjectId(project.getId());
+        build.setStatus("PENDING");
+        build.setTriggerBy(StpUtil.getLoginIdAsString());
+        this.save(build);
+        
+        // 异步执行回退
+        buildExecutorService.executeRollbackByBackup(build.getId(), projectId, backupFileName);
+        
+        return build.getId();
+    }
+    
+    /**
+     * 获取项目的备份文件列表
+     */
+    public List<Map<String, Object>> getBackupList(Long projectId) {
+        Project project = projectService.getById(projectId);
+        if (project == null) {
+            throw new RuntimeException("项目不存在");
+        }
+        
+        List<Map<String, Object>> backupList = new ArrayList<>();
+        
+        // 获取项目关联的第一台服务器（假设所有服务器的备份一致）
+        List<Long> serverIds = projectServerService.getProjectServerIds(projectId);
+        if (serverIds == null || serverIds.isEmpty()) {
+            return backupList;
+        }
+        
+        com.mars.deploy.entity.Server server = serverService.getById(serverIds.get(0));
+        if (server == null) {
+            return backupList;
+        }
+        
+        try {
+            com.jcraft.jsch.Session session = com.mars.deploy.utils.SshUtils.createSession(
+                server.getHost(), server.getPort(), server.getUsername(), 
+                server.getPassword(), server.getPrivateKey()
+            );
+            session.connect();
+            
+            try {
+                // 构建部署路径
+                String uploadPath = project.getDeployPath();
+                if (uploadPath == null || uploadPath.trim().isEmpty()) {
+                    uploadPath = "/home/deploy/";
+                }
+                if (!uploadPath.endsWith("/")) {
+                    uploadPath += "/";
+                }
+                uploadPath += project.getName();
+                
+                // 获取备份文件列表（按时间倒序）
+                String listCommand = String.format(
+                    "cd %s && ls -lt *.jar.bak 2>/dev/null | awk '{if(NR>1) print $9, $6, $7, $8}'",
+                    uploadPath
+                );
+                
+                StringBuilder output = new StringBuilder();
+                com.mars.deploy.utils.SshUtils.executeCommand(session, listCommand, msg -> {
+                    if (msg != null && !msg.contains("命令执行完成")) {
+                        output.append(msg);
+                    }
+                });
+                
+                // 解析输出
+                String[] lines = output.toString().split("\n");
+                for (String line : lines) {
+                    line = line.trim();
+                    if (line.isEmpty()) continue;
+                    
+                    String[] parts = line.split("\\s+", 4);
+                    if (parts.length >= 4) {
+                        Map<String, Object> backup = new HashMap<>();
+                        backup.put("fileName", parts[0]);
+                        backup.put("date", parts[1] + " " + parts[2] + " " + parts[3]);
+                        backupList.add(backup);
+                    }
+                }
+            } finally {
+                if (session.isConnected()) {
+                    session.disconnect();
+                }
+            }
+        } catch (Exception e) {
+            log.error("获取备份列表失败", e);
+        }
+        
+        return backupList;
     }
 }

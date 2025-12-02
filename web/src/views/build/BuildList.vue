@@ -220,7 +220,7 @@ const viewDetail = (id) => {
 
 const handleDelete = async (id) => {
   if (!id) {
-    message.error('构建ID不存在')
+    message.error('构建 ID不存在')
     return
   }
   

@@ -162,6 +162,46 @@ public class BuildController {
         return Result.success("删除成功");
     }
     
+    /**
+     * 版本回退
+     */
+    @OperationLog(module = "构建管理", type = "版本回退", description = "回退到指定版本")
+    @PostMapping("/rollback")
+    public Result<Map<String, Object>> rollback(@RequestBody Map<String, Object> params) {
+        Long userId = Long.parseLong(cn.dev33.satoken.stp.StpUtil.getLoginIdAsString());
+        Long projectId = Long.parseLong(params.get("projectId").toString());
+        String backupFileName = (String) params.get("backupFileName");
+        
+        // 检查权限
+        if (!checkBuildPermission(userId, projectId)) {
+            return Result.error("无权限执行此操作");
+        }
+        
+        // 触发回退操作
+        Long newBuildId = buildService.rollbackToBackup(projectId, backupFileName);
+        
+        Map<String, Object> data = new HashMap<>();
+        data.put("buildId", newBuildId);
+        
+        return Result.success(data);
+    }
+    
+    /**
+     * 获取项目的备份文件列表
+     */
+    @GetMapping("/backups/{projectId}")
+    public Result<List<Map<String, Object>>> getBackups(@PathVariable Long projectId) {
+        Long userId = Long.parseLong(cn.dev33.satoken.stp.StpUtil.getLoginIdAsString());
+        
+        // 检查权限
+        if (!checkBuildPermission(userId, projectId)) {
+            return Result.error("无权限查看此项目");
+        }
+        
+        List<Map<String, Object>> backups = buildService.getBackupList(projectId);
+        return Result.success(backups);
+    }
+    
     @GetMapping("/stats")
     public Result<Map<String, Object>> getStats() {
         Map<String, Object> stats = new HashMap<>();

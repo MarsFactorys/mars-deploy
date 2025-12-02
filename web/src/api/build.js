@@ -20,6 +20,16 @@ export const deleteBuild = (id) => {
   return request.delete(`/build/${id}`)
 }
 
+// 版本回退
+export const rollbackBuild = (params) => {
+  return request.post('/build/rollback', params)
+}
+
+// 获取项目备份列表
+export const getBackupList = (projectId) => {
+  return request.get(`/build/backups/${projectId}`)
+}
+
 // 获取统计数据
 export const getStats = () => {
   return request.get('/build/stats')

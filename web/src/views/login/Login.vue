@@ -90,6 +90,12 @@
           </n-form-item>
         </n-form>
         
+        <!-- 底部作者信息 -->
+        <div class="login-footer">
+          <n-text depth="3" style="font-size: 12px;">
+            开源作者：程序员Mars
+          </n-text>
+        </div>
 
       </div>
     </div>
@@ -273,6 +279,13 @@ const handleLogin = async () => {
 .login-header p {
   font-size: 14px;
   opacity: 0.6;
+}
+
+.login-footer {
+  margin-top: 32px;
+  text-align: center;
+  padding-top: 24px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 
 .login-tips {

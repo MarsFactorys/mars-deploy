@@ -194,6 +194,7 @@
               <n-text depth="3" style="font-size: 13px;">• 全栈 Java/Python 开发</n-text>
               <n-text depth="3" style="font-size: 13px;">• 8年大厂技术专家</n-text>
               <n-text depth="3" style="font-size: 13px;">• 精通Python爬虫逆向</n-text>
+              <n-text depth="3" style="font-size: 13px;">• 作者微信：Mars8377</n-text>
             </n-space>
           </div>
         </n-gi>
@@ -236,6 +237,22 @@
     <!-- 更新日志 -->
     <n-card title="更新日志" :bordered="false" style="margin-top: 16px;">
       <n-timeline>
+        <n-timeline-item
+          type="success"
+          title="v1.3.0"
+          time="2025-12-02"
+        >
+          <template #default>
+            <n-space vertical size="small" style="margin-top: 8px;">
+              <n-text depth="2">• 版本回退：Java项目支持一键回退到任意历史版本，弹窗选择备份文件后执行</n-text>
+              <n-text depth="2">• 自动备份：每次部署自动备份jar包，使用时间戳命名（yyyy-MM-dd_HH_mm_ss）</n-text>
+              <n-text depth="2">• 备份管理：自动保留最近3个备份，超出自动清理旧备份</n-text>
+              <n-text depth="2">• 回退流程：停止应用 → 恢复备份 → 启动服务 → 实时检测端口</n-text>
+              <n-text depth="2">• 多服务器支持：回退操作同时应用到所有配置的服务器</n-text>
+            </n-space>
+          </template>
+        </n-timeline-item>
+        
         <n-timeline-item
           type="warning"
           title="v1.2.0"
