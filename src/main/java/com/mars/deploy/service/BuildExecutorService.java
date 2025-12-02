@@ -22,6 +22,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -116,40 +118,46 @@ public class BuildExecutorService {
                     } else {
                         logConsumer.accept("[Deploy] 共需部署到 " + serverIds.size() + " 台服务器");
 
-                        int successCount = 0;
-                        int failCount = 0;
+                        // 使用原子计数器统计成功和失败数量
+                        AtomicInteger successCount = new AtomicInteger(0);
+                        AtomicInteger failCount = new AtomicInteger(0);
 
                         List<Server> servers = serverService.listByIds(serverIds);
+                        Map<Long, Server> serverGroup = servers.stream()
+                                .collect(Collectors.toMap(Server::getId, Function.identity()));
 
-                        // 分组
-                        Map<Long, Server> serverGroup = servers.stream().collect(Collectors.toMap(Server::getId, Function.identity()));
+                        // 使用CompletableFuture并行部署到所有服务器
+                        List<CompletableFuture<Void>> deployFutures = serverIds.stream()
+                                .map(serverId -> CompletableFuture.runAsync(() -> {
+                                    Server server = serverGroup.get(serverId);
+                                    int index = serverIds.indexOf(serverId);
+                                    
+                                    if (server == null) {
+                                        logConsumer.accept("\n[服务器" + (index + 1) + "/" + serverIds.size() + "] 服务器不存在(ID:" + serverId + ")，跳过");
+                                        failCount.incrementAndGet();
+                                        return;
+                                    }
 
-                        for (int i = 0; i < serverIds.size(); i++) {
-                            Long serverId = serverIds.get(i);
-                            // 删除服务器的时候 判断下是否和项目关联
-                            Server server = serverGroup.get(serverId);
-                            if (server == null) {
-                                logConsumer.accept("\n[服务器" + (i + 1) + "/" + serverIds.size() + "] 服务器不存在(ID:" + serverId + ")，跳过");
-                                failCount++;
-                                continue;
-                            }
+                                    try {
+                                        logConsumer.accept("\n[服务器" + (index + 1) + "/" + serverIds.size() + "] 开始部署到: " + server.getName() + " (" + server.getHost() + ")");
+                                        deployToServer(server, project, artifact, logConsumer);
+                                        logConsumer.accept("[服务器" + (index + 1) + "/" + serverIds.size() + "] 部署成功");
+                                        successCount.incrementAndGet();
+                                    } catch (Exception e) {
+                                        logConsumer.accept("[服务器" + (index + 1) + "/" + serverIds.size() + "] 部署失败: " + e.getMessage());
+                                        failCount.incrementAndGet();
+                                        log.error("部署到服务器失败: " + server.getHost(), e);
+                                    }
+                                }))
+                                .toList();
 
-                            try {
-                                logConsumer.accept("\n[服务器" + (i + 1) + "/" + serverIds.size() + "] 开始部署到: " + server.getName() + " (" + server.getHost() + ")");
-                                deployToServer(server, project, artifact, logConsumer);
-                                logConsumer.accept("[服务器" + (i + 1) + "/" + serverIds.size() + "] 部署成功");
-                                successCount++;
-                            } catch (Exception e) {
-                                logConsumer.accept("[服务器" + (i + 1) + "/" + serverIds.size() + "] 部署失败: " + e.getMessage());
-                                failCount++;
-                                log.error("部署到服务器失败: " + server.getHost(), e);
-                            }
-                        }
+                        // 等待所有部署任务完成
+                        CompletableFuture.allOf(deployFutures.toArray(new CompletableFuture[0])).join();
 
-                        logConsumer.accept("\n[Deploy] 部署完成: 成功 " + successCount + " 台，失败 " + failCount + " 台");
+                        logConsumer.accept("\n[Deploy] 部署完成: 成功 " + successCount.get() + " 台，失败 " + failCount.get() + " 台");
 
                         // 如果所有服务器都部署失败，则抛出异常
-                        if (failCount > 0 && successCount == 0) {
+                        if (failCount.get() > 0 && successCount.get() == 0) {
                             throw new Exception("所有服务器部署均失败");
                         }
                     }
@@ -370,36 +378,45 @@ public class BuildExecutorService {
 
                 logConsumer.accept("[回退] 共需回退 " + serverIds.size() + " 台服务器");
 
-                int successCount = 0;
-                int failCount = 0;
+                // 使用原子计数器统计成功和失败数量
+                AtomicInteger successCount = new AtomicInteger(0);
+                AtomicInteger failCount = new AtomicInteger(0);
 
                 List<Server> servers = serverService.listByIds(serverIds);
-                Map<Long, Server> serverGroup = servers.stream().collect(Collectors.toMap(Server::getId, Function.identity()));
+                Map<Long, Server> serverGroup = servers.stream()
+                        .collect(Collectors.toMap(Server::getId, Function.identity()));
 
-                for (int i = 0; i < serverIds.size(); i++) {
-                    Long serverId = serverIds.get(i);
-                    Server server = serverGroup.get(serverId);
-                    if (server == null) {
-                        logConsumer.accept("\n[服务器" + (i + 1) + "/" + serverIds.size() + "] 服务器不存在(ID:" + serverId + ")，跳过");
-                        failCount++;
-                        continue;
-                    }
+                // 使用CompletableFuture并行回退到所有服务器
+                List<CompletableFuture<Void>> rollbackFutures = serverIds.stream()
+                        .map(serverId -> CompletableFuture.runAsync(() -> {
+                            Server server = serverGroup.get(serverId);
+                            int index = serverIds.indexOf(serverId);
+                            
+                            if (server == null) {
+                                logConsumer.accept("\n[服务器" + (index + 1) + "/" + serverIds.size() + "] 服务器不存在(ID:" + serverId + ")，跳过");
+                                failCount.incrementAndGet();
+                                return;
+                            }
 
-                    try {
-                        logConsumer.accept("\n[服务器" + (i + 1) + "/" + serverIds.size() + "] 开始回退: " + server.getName() + " (" + server.getHost() + ")");
-                        rollbackByBackupOnServer(server, project, backupFileName, logConsumer);
-                        logConsumer.accept("[服务器" + (i + 1) + "/" + serverIds.size() + "] 回退成功");
-                        successCount++;
-                    } catch (Exception e) {
-                        logConsumer.accept("[服务器" + (i + 1) + "/" + serverIds.size() + "] 回退失败: " + e.getMessage());
-                        failCount++;
-                        log.error("回退到服务器失败: " + server.getHost(), e);
-                    }
-                }
+                            try {
+                                logConsumer.accept("\n[服务器" + (index + 1) + "/" + serverIds.size() + "] 开始回退: " + server.getName() + " (" + server.getHost() + ")");
+                                rollbackByBackupOnServer(server, project, backupFileName, logConsumer);
+                                logConsumer.accept("[服务器" + (index + 1) + "/" + serverIds.size() + "] 回退成功");
+                                successCount.incrementAndGet();
+                            } catch (Exception e) {
+                                logConsumer.accept("[服务器" + (index + 1) + "/" + serverIds.size() + "] 回退失败: " + e.getMessage());
+                                failCount.incrementAndGet();
+                                log.error("回退到服务器失败: " + server.getHost(), e);
+                            }
+                        }))
+                        .collect(Collectors.toList());
 
-                logConsumer.accept("\n[回退] 回退完成: 成功 " + successCount + " 台，失败 " + failCount + " 台");
+                // 等待所有回退任务完成
+                CompletableFuture.allOf(rollbackFutures.toArray(new CompletableFuture[0])).join();
 
-                if (failCount > 0 && successCount == 0) {
+                logConsumer.accept("\n[回退] 回退完成: 成功 " + successCount.get() + " 台，失败 " + failCount.get() + " 台");
+
+                if (failCount.get() > 0 && successCount.get() == 0) {
                     throw new Exception("所有服务器回退均失败");
                 }
             } else {
@@ -511,36 +528,45 @@ public class BuildExecutorService {
 
                 logConsumer.accept("[回退] 共需回退 " + serverIds.size() + " 台服务器");
 
-                int successCount = 0;
-                int failCount = 0;
+                // 使用原子计数器统计成功和失败数量
+                AtomicInteger successCount = new AtomicInteger(0);
+                AtomicInteger failCount = new AtomicInteger(0);
 
                 List<Server> servers = serverService.listByIds(serverIds);
-                Map<Long, Server> serverGroup = servers.stream().collect(Collectors.toMap(Server::getId, Function.identity()));
+                Map<Long, Server> serverGroup = servers.stream()
+                        .collect(Collectors.toMap(Server::getId, Function.identity()));
 
-                for (int i = 0; i < serverIds.size(); i++) {
-                    Long serverId = serverIds.get(i);
-                    Server server = serverGroup.get(serverId);
-                    if (server == null) {
-                        logConsumer.accept("\n[服务器" + (i + 1) + "/" + serverIds.size() + "] 服务器不存在(ID:" + serverId + ")，跳过");
-                        failCount++;
-                        continue;
-                    }
+                // 使用CompletableFuture并行回退到所有服务器
+                List<CompletableFuture<Void>> rollbackFutures = serverIds.stream()
+                        .map(serverId -> CompletableFuture.runAsync(() -> {
+                            Server server = serverGroup.get(serverId);
+                            int index = serverIds.indexOf(serverId);
+                            
+                            if (server == null) {
+                                logConsumer.accept("\n[服务器" + (index + 1) + "/" + serverIds.size() + "] 服务器不存在(ID:" + serverId + ")，跳过");
+                                failCount.incrementAndGet();
+                                return;
+                            }
 
-                    try {
-                        logConsumer.accept("\n[服务器" + (i + 1) + "/" + serverIds.size() + "] 开始回退: " + server.getName() + " (" + server.getHost() + ")");
-                        rollbackOnServer(server, project, targetBuild, logConsumer);
-                        logConsumer.accept("[服务器" + (i + 1) + "/" + serverIds.size() + "] 回退成功");
-                        successCount++;
-                    } catch (Exception e) {
-                        logConsumer.accept("[服务器" + (i + 1) + "/" + serverIds.size() + "] 回退失败: " + e.getMessage());
-                        failCount++;
-                        log.error("回退到服务器失败: " + server.getHost(), e);
-                    }
-                }
+                            try {
+                                logConsumer.accept("\n[服务器" + (index + 1) + "/" + serverIds.size() + "] 开始回退: " + server.getName() + " (" + server.getHost() + ")");
+                                rollbackOnServer(server, project, targetBuild, logConsumer);
+                                logConsumer.accept("[服务器" + (index + 1) + "/" + serverIds.size() + "] 回退成功");
+                                successCount.incrementAndGet();
+                            } catch (Exception e) {
+                                logConsumer.accept("[服务器" + (index + 1) + "/" + serverIds.size() + "] 回退失败: " + e.getMessage());
+                                failCount.incrementAndGet();
+                                log.error("回退到服务器失败: " + server.getHost(), e);
+                            }
+                        }))
+                        .collect(Collectors.toList());
 
-                logConsumer.accept("\n[回退] 回退完成: 成功 " + successCount + " 台，失败 " + failCount + " 台");
+                // 等待所有回退任务完成
+                CompletableFuture.allOf(rollbackFutures.toArray(new CompletableFuture[0])).join();
 
-                if (failCount > 0 && successCount == 0) {
+                logConsumer.accept("\n[回退] 回退完成: 成功 " + successCount.get() + " 台，失败 " + failCount.get() + " 台");
+
+                if (failCount.get() > 0 && successCount.get() == 0) {
                     throw new Exception("所有服务器回退均失败");
                 }
             } else {

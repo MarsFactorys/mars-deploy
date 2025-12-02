@@ -30,11 +30,11 @@ mybatis-plus:
 # Sa-Token配置
 sa-token:
   token-name: Authorization
-  timeout: 86400
-  active-timeout: -1
+  timeout: 3600
+  active-timeout: 3600
   is-concurrent: true
   is-share: true
-  token-style: uuid
+  token-style: random-64
   is-log: false
 
 # 应用配置

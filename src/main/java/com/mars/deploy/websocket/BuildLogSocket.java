@@ -7,6 +7,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Slf4j
 @Component
@@ -16,12 +18,16 @@ public class BuildLogSocket {
     // 存储所有连接的客户端
     private static final ConcurrentHashMap<String, Session> SESSION_MAP = new ConcurrentHashMap<>();
     
+    // 为每个buildId的Session提供独立的锁，避免并发写入冲突
+    private static final ConcurrentHashMap<String, Lock> LOCK_MAP = new ConcurrentHashMap<>();
+    
     /**
      * 连接建立成功调用的方法
      */
     @OnOpen
     public void onOpen(Session session, @PathParam("buildId") String buildId) {
         SESSION_MAP.put(buildId, session);
+        LOCK_MAP.put(buildId, new ReentrantLock());
         log.info("WebSocket连接建立: buildId={}", buildId);
         try {
             session.getBasicRemote().sendText("[系统] 日志连接已建立");
@@ -36,6 +42,7 @@ public class BuildLogSocket {
     @OnClose
     public void onClose(@PathParam("buildId") String buildId) {
         SESSION_MAP.remove(buildId);
+        LOCK_MAP.remove(buildId);
         log.info("WebSocket连接关闭: buildId={}", buildId);
     }
     
@@ -56,15 +63,23 @@ public class BuildLogSocket {
     }
     
     /**
-     * 发送消息给指定构建ID的客户端
+     * 发送消息给指定构建ID的客户端（线程安全）
      */
     public static void sendMessage(String buildId, String message) {
         Session session = SESSION_MAP.get(buildId);
-        if (session != null && session.isOpen()) {
+        Lock lock = LOCK_MAP.get(buildId);
+        
+        if (session != null && session.isOpen() && lock != null) {
+            lock.lock();
             try {
-                session.getBasicRemote().sendText(message);
+                // 双重检查，确保session在获取锁后仍然有效
+                if (session.isOpen()) {
+                    session.getBasicRemote().sendText(message);
+                }
             } catch (IOException e) {
                 log.error("发送消息失败: buildId={}", buildId, e);
+            } finally {
+                lock.unlock();
             }
         }
     }
