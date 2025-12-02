@@ -373,6 +373,29 @@ MIT License
 
 如有问题，欢迎提 Issue 或 PR。
 
+## 学习交流群
+
+<p align="center">
+  <img src="doc/image/学习交流群.jpg" alt="学习交流群" width="300">
+</p>
+
+<p align="center">
+  扫码加入 MarsDeploy 学习交流群，一起交流技术、分享经验！
+</p>
+
+## 请作者喝杯咖啡 ☕
+
+如果这个项目对你有帮助，可以请作者喝杯咖啡，你的支持是我更新的动力！
+
+<p align="center">
+  <img src="doc/image/wechat.jpg" alt="微信赞赏" width="300" style="margin: 0 20px;">
+  <img src="doc/image/ali.jpg" alt="支付宝赞赏" width="300" style="margin: 0 20px;">
+</p>
+
+<p align="center">
+  <strong>微信</strong> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <strong>支付宝</strong>
+</p>
+
 ---
 
 ⭐ 如果这个项目对你有帮助，欢迎 Star！

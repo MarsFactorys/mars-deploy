@@ -27,7 +27,7 @@
       />
 
       <div class="version-info" v-if="!collapsed">
-        <n-text depth="4" style="font-size: 12px; color: #999;">MarsDeploy v1.3</n-text>
+        <n-text depth="4" style="font-size: 12px; color: #999;">当前版本v1.3作者：程序员Mars</n-text>
       </div>
     </n-layout-sider>
 
@@ -473,8 +473,7 @@ onUnmounted(() => {
 .version-info {
   position: absolute;
   bottom: 16px;
-  left: 60px;
-  padding: 8px;
+  left: 30px;
 }
 
 /* 顶部菜单布局样式 */

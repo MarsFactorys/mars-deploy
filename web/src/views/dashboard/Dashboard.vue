@@ -303,6 +303,46 @@
         </n-timeline-item>
       </n-timeline>
     </n-card>
+    
+    <!-- 打赏支持 -->
+    <n-card :bordered="false" style="margin-top: 16px;">
+      <div class="donate-section">
+        <div class="donate-header">
+          <n-icon size="40" color="#f0a020" style="margin-bottom: 12px;">
+            <CafeSharp />
+          </n-icon>
+          <h3 style="margin: 8px 0; font-size: 20px; font-weight: 600;">请作者喝杯咖啡</h3>
+          <n-text depth="3" style="font-size: 14px;">你的支持是我更新的动力</n-text>
+        </div>
+        
+        <n-divider style="margin: 24px 0" />
+        
+        <div class="donate-qrcode">
+          <div class="qrcode-item">
+            <img src="@/assets/image/wechat.jpg" alt="微信赞赏" class="qrcode-img" />
+            <n-text strong style="margin-top: 12px; font-size: 15px; color: #07c160;">微信赞赏</n-text>
+          </div>
+          
+          <div class="qrcode-item">
+            <img src="@/assets/image/ali.jpg" alt="支付宝赞赏" class="qrcode-img" />
+            <n-text strong style="margin-top: 12px; font-size: 15px; color: #1677ff;">支付宝赞赏</n-text>
+          </div>
+        </div>
+        
+        <div class="donate-footer">
+          <n-text depth="3" style="font-size: 13px;">
+            💚 感谢每一位支持开源项目的朋友！
+          </n-text>
+        </div>
+      </div>
+    </n-card>
+    
+    <!-- 底部作者信息 -->
+    <div class="footer-author">
+      <n-text depth="3" style="font-size: 12px;">
+        开源作者：程序员Mars
+      </n-text>
+    </div>
   </div>
 </template>
 
@@ -320,7 +360,8 @@ import {
   LogOutSharp,
   PersonSharp,
   CubeSharp,
-  CodeSlashSharp
+  CodeSlashSharp,
+  CafeSharp
 } from '@vicons/ionicons5'
 import * as echarts from 'echarts'
 import { getBuildList, getStats, getBuildTrend, getStatusDistribution } from '@/api/build'
@@ -658,5 +699,57 @@ onMounted(() => {
 
 .info-section :deep(.n-space) {
   text-align: left;
+}
+
+/* 打赏区域样式 */
+.donate-section {
+  text-align: center;
+  padding: 20px;
+}
+
+.donate-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.donate-qrcode {
+  display: flex;
+  justify-content: center;
+  gap: 60px;
+  margin: 20px 0;
+}
+
+.qrcode-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: all 0.3s;
+}
+
+.qrcode-item:hover {
+  transform: translateY(-4px);
+}
+
+.qrcode-img {
+  width: 50%;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: all 0.3s;
+}
+
+
+
+.donate-footer {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+/* 底部作者信息 */
+.footer-author {
+  text-align: center;
+  padding: 24px 0;
+  margin-top: 16px;
 }
 </style>
