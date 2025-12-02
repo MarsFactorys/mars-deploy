@@ -619,7 +619,6 @@ echo "========================================"`
     return `#!/bin/bash
 # Java 项目部署脚本
 
-APP_NAME="app"
 APP_PORT={{appPort}}
 DEPLOY_DIR="{{uploadPath}}"
 LOG_FILE="\$DEPLOY_DIR/app.log"
@@ -646,45 +645,64 @@ fi
 
 sleep 2
 
-# 2. 备份旧版本
-echo "[步骤2] 备份旧版本..."
-if [ -f "\$DEPLOY_DIR/app.jar" ]; then
-  BACKUP_NAME="app_\$(date +%Y%m%d_%H%M%S).jar.bak"
-  mv \$DEPLOY_DIR/app.jar \$DEPLOY_DIR/\$BACKUP_NAME
-  echo "已备份为: \$BACKUP_NAME"
-  ls -t \$DEPLOY_DIR/*.jar.bak 2>/dev/null | tail -n +4 | xargs rm -f 2>/dev/null
-fi
+# 2. 查找所有jar文件
+echo "[步骤2] 查找jar文件..."
+JAR_FILES=(\$(ls -t \$DEPLOY_DIR/*.jar 2>/dev/null | grep -v '\\.bak\$'))
+JAR_COUNT=\${#JAR_FILES[@]}
 
-# 3. 重命名新上传的jar
-echo "[步骤3] 准备新版本..."
-# 备份后重新查找 jar 文件（排除 .bak 文件）
-JAR_FILE=\$(ls \$DEPLOY_DIR/*.jar 2>/dev/null | grep -v '\\.bak\$' | head -n 1)
-
-if [ -f "\$JAR_FILE" ]; then
-  cp \$JAR_FILE \$DEPLOY_DIR/app.jar
-  echo "已准备新版本: app.jar"
-  echo "原文件: \$(basename \$JAR_FILE)"
-else
+if [ \$JAR_COUNT -eq 0 ]; then
   echo "错误: 未找到jar文件"
   exit 1
 fi
 
-# 4. 启动新应用
-echo "[步骤4] 正在启动应用..."
+echo "找到 \$JAR_COUNT 个jar文件"
+
+# 3. 备份旧版本（保留最新的，备份其他的）
+echo "[步骤3] 备份旧版本..."
+if [ \$JAR_COUNT -gt 1 ]; then
+  # 跳过第一个（最新的），备份其他的
+  for ((i=1; i<\$JAR_COUNT; i++)); do
+    OLD_JAR="\${JAR_FILES[i]}"
+    OLD_JAR_NAME=\$(basename "\$OLD_JAR")
+    BACKUP_NAME="\${OLD_JAR_NAME%.jar}_\$(date +%Y%m%d_%H%M%S).jar.bak"
+    mv "\$OLD_JAR" "\$DEPLOY_DIR/\$BACKUP_NAME"
+    echo "已备份: \$OLD_JAR_NAME -> \$BACKUP_NAME"
+  done
+  # 保留最近3个备份
+  ls -t \$DEPLOY_DIR/*.jar.bak 2>/dev/null | tail -n +4 | xargs rm -f 2>/dev/null
+else
+  echo "只有一个jar文件，无需备份"
+fi
+
+# 4. 使用最新的jar
+echo "[步骤4] 准备新版本..."
+JAR_FILE="\${JAR_FILES[0]}"
+
+if [ ! -f "\$JAR_FILE" ]; then
+  echo "错误: 未找到jar文件"
+  exit 1
+fi
+
+JAR_NAME=\$(basename "\$JAR_FILE")
+echo "找到jar文件: \$JAR_NAME"
+
+# 5. 启动新应用
+echo "[步骤5] 正在启动应用..."
 cd \$DEPLOY_DIR
 
 # 清空旧日志
 > \$LOG_FILE
 
 # 后台启动应用
-nohup java -jar -Xms512m -Xmx1024m -Dserver.port=\$APP_PORT app.jar > \$LOG_FILE 2>&1 &
+nohup java -jar -Xms512m -Xmx1024m -Dserver.port=\$APP_PORT "\$JAR_FILE" > \$LOG_FILE 2>&1 &
 NEW_PID=\$!
 
 echo "应用已启动，PID: \$NEW_PID"
+echo "JAR文件: \$JAR_NAME"
 echo "日志文件: \$LOG_FILE"
 
-# 5. 等待应用启动并实时显示日志
-echo "[步骤5] 等待应用启动..."
+# 6. 等待应用启动并实时显示日志
+echo "[步骤6] 等待应用启动..."
 echo "----------------------------------------"
 echo "应用启动日志："
 echo "----------------------------------------"
@@ -740,6 +758,7 @@ STARTED=false
     echo "应用启动成功！"
     echo "========================================"
     echo "部署完成！"
+    echo "JAR文件: \$JAR_NAME"
     echo "应用端口: \$APP_PORT"
     echo "应用PID: \$NEW_PID"
     echo "日志文件: \$LOG_FILE"
