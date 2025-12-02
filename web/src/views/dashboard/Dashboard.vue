@@ -3,7 +3,7 @@
     <!-- 统计卡片 -->
     <n-grid :x-gap="16" :y-gap="16" :cols="4" responsive="screen">
       <n-gi>
-        <n-card :bordered="false" class="stat-card">
+        <n-card :bordered="false" class="stat-card" hoverable @click="router.push('/project')">
           <n-statistic label="项目总数" :value="stats.projectCount">
             <template #prefix>
               <n-icon size="32" color="#18a058">
@@ -15,7 +15,7 @@
       </n-gi>
       
       <n-gi>
-        <n-card :bordered="false" class="stat-card">
+        <n-card :bordered="false" class="stat-card" hoverable @click="router.push('/server')">
           <n-statistic label="服务器总数" :value="stats.serverCount">
             <template #prefix>
               <n-icon size="32" color="#2080f0">
@@ -27,7 +27,7 @@
       </n-gi>
       
       <n-gi>
-        <n-card :bordered="false" class="stat-card">
+        <n-card :bordered="false" class="stat-card" hoverable @click="router.push('/build')">
           <n-statistic label="构建总数" :value="stats.buildCount">
             <template #prefix>
               <n-icon size="32" color="#f0a020">
@@ -53,7 +53,8 @@
         </n-card>
       </n-gi>
     </n-grid>
-    
+
+
     <!-- 图表区域 -->
     <n-grid :x-gap="16" :y-gap="16" :cols="2" style="margin-top: 16px;" responsive="screen">
       <n-gi>
@@ -68,15 +69,13 @@
         </n-card>
       </n-gi>
     </n-grid>
-    
+
     <!-- 最近活动 -->
     <n-grid :x-gap="16" :y-gap="16" :cols="2" style="margin-top: 16px;" responsive="screen">
       <!-- 最近构建 -->
       <n-gi>
         <n-card title="最近构建" :bordered="false">
-          <template #header-extra>
-            <n-button text type="primary" @click="router.push('/build')">查看更多</n-button>
-          </template>
+
           <n-spin :show="buildLoading">
             <n-empty v-if="!buildLoading && recentBuilds.length === 0" description="暂无构建记录" size="small" />
             <n-list v-else hoverable clickable>
@@ -113,9 +112,7 @@
               <n-tab name="login" tab="最近登录" />
             </n-tabs>
           </template>
-          <template #header-extra>
-            <n-button text type="primary" @click="router.push(logTabValue === 'operation' ? '/log/operation' : '/log/login')">查看更多</n-button>
-          </template>
+
           
           <!-- 操作日志 -->
           <div v-show="logTabValue === 'operation'">
@@ -362,7 +359,8 @@ import {
   PersonSharp,
   CubeSharp,
   CodeSlashSharp,
-  CafeSharp
+  CafeSharp,
+  ExtensionPuzzleSharp
 } from '@vicons/ionicons5'
 import * as echarts from 'echarts'
 import { getBuildList, getStats, getBuildTrend, getStatusDistribution } from '@/api/build'
@@ -666,6 +664,18 @@ onMounted(() => {
 }
 
 .stat-card:hover {
+  cursor: pointer;
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* 快捷入口卡片 */
+.shortcut-card {
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.shortcut-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
