@@ -1,5 +1,5 @@
 <template>
-  <n-layout has-sider class="layout">
+  <n-layout has-sider class="layout" v-if="menuLayout === 'side'">
     <n-layout-sider
       bordered
       collapse-mode="width"
@@ -27,7 +27,7 @@
       />
 
       <div class="version-info" v-if="!collapsed">
-        <n-text depth="4" style="font-size: 12px; color: #999;">MarsDeploy v1.2</n-text>
+        <n-text depth="4" style="font-size: 12px; color: #999;">MarsDeploy v1.3</n-text>
       </div>
     </n-layout-sider>
 
@@ -42,6 +42,17 @@
 
           <div class="header-right">
             <n-space :size="16" align="center">
+              <n-tooltip placement="bottom">
+                <template #trigger>
+                  <n-button text class="icon-button" @click="toggleMenuLayout">
+                    <n-icon size="20">
+                      <ReorderThreeSharp />
+                    </n-icon>
+                  </n-button>
+                </template>
+                切换为顶部菜单
+              </n-tooltip>
+              
               <n-tooltip placement="bottom">
                 <template #trigger>
                   <n-button text class="icon-button" @click="toggleTheme">
@@ -95,6 +106,91 @@
       </n-layout-content>
     </n-layout>
   </n-layout>
+  
+  <!-- 顶部菜单布局 -->
+  <n-layout v-else class="layout">
+    <n-layout-header bordered class="header header-with-menu">
+      <div class="header-top">
+        <div class="header-logo">
+          <n-icon size="32" :color="'#18a058'">
+            <RocketSharp />
+          </n-icon>
+        </div>
+        
+        <n-space style="flex: 1; justify-content: center;">
+          <n-menu
+            v-model:value="activeKey"
+            mode="horizontal"
+            :options="menuOptions"
+            @update:value="handleMenuSelect"
+          />
+        </n-space>
+        
+        <div class="header-right">
+          <n-space :size="16" align="center">
+            <n-tooltip placement="bottom">
+              <template #trigger>
+                <n-button text class="icon-button" @click="toggleMenuLayout">
+                  <n-icon size="20">
+                    <MenuSharp />
+                  </n-icon>
+                </n-button>
+              </template>
+              切换为侧边栏菜单
+            </n-tooltip>
+            
+            <n-tooltip placement="bottom">
+              <template #trigger>
+                <n-button text class="icon-button" @click="toggleTheme">
+                  <n-icon size="20">
+                    <MoonSharp v-if="!isDark" />
+                    <SunnySharp v-else />
+                  </n-icon>
+                </n-button>
+              </template>
+              {{ isDark ? '切换为亮色模式' : '切换为暗黑模式' }}
+            </n-tooltip>
+            
+            <n-tooltip placement="bottom">
+              <template #trigger>
+                <n-button text class="icon-button" @click="toggleFullscreen">
+                  <n-icon size="20">
+                    <ExpandSharp v-if="!isFullscreen" />
+                    <ContractSharp v-else />
+                  </n-icon>
+                </n-button>
+              </template>
+              {{ isFullscreen ? '退出全屏' : '全屏' }}
+            </n-tooltip>
+
+            <n-tooltip placement="bottom">
+              <template #trigger>
+                <n-button text class="icon-button" @click="openGithub">
+                  <n-icon size="20">
+                    <LogoGithub />
+                  </n-icon>
+                </n-button>
+              </template>
+              查看源码
+            </n-tooltip>
+
+            <n-dropdown :options="userOptions" @select="handleUserAction">
+              <div class="user-info">
+                <n-avatar round size="small" :style="{ background: '#18a058' }">
+                  {{ userInitial }}
+                </n-avatar>
+                <span class="username">{{ user?.nickname || user?.username }}</span>
+              </div>
+            </n-dropdown>
+          </n-space>
+        </div>
+      </div>
+    </n-layout-header>
+
+    <n-layout-content content-style="padding: 24px;" :native-scrollbar="false" class="layout-content-top">
+      <router-view />
+    </n-layout-content>
+  </n-layout>
 </template>
 
 <script setup>
@@ -119,7 +215,8 @@ import {
   SunnySharp,
   DocumentTextSharp,
   LogInSharp,
-  ListSharp
+  ListSharp,
+  ReorderThreeSharp
 } from '@vicons/ionicons5'
 import { logout } from '@/api/auth'
 import { getUserMenus } from '@/api/menu'
@@ -132,6 +229,7 @@ const activeKey = ref('/dashboard')
 const menuOptions = ref([])
 const isFullscreen = ref(false)
 const isDark = ref(false)
+const menuLayout = ref('side') // 'side' 或 'top'
 
 const user = computed(() => {
   const userStr = localStorage.getItem('user')
@@ -266,6 +364,13 @@ const toggleTheme = () => {
   window.dispatchEvent(new CustomEvent('theme-change', { detail: isDark.value ? 'dark' : 'light' }))
 }
 
+// 菜单布局切换
+const toggleMenuLayout = () => {
+  menuLayout.value = menuLayout.value === 'side' ? 'top' : 'side'
+  localStorage.setItem('menuLayout', menuLayout.value)
+  message.success(`已切换为${menuLayout.value === 'side' ? '侧边栏' : '顶部'}菜单`)
+}
+
 onMounted(() => {
   activeKey.value = route.path
   loadUserMenus()
@@ -274,6 +379,12 @@ onMounted(() => {
   // 加载保存的主题
   const savedTheme = localStorage.getItem('theme')
   isDark.value = savedTheme === 'dark'
+  
+  // 加载保存的菜单布局
+  const savedLayout = localStorage.getItem('menuLayout')
+  if (savedLayout === 'top' || savedLayout === 'side') {
+    menuLayout.value = savedLayout
+  }
 })
 
 onUnmounted(() => {
@@ -364,5 +475,47 @@ onUnmounted(() => {
   bottom: 16px;
   left: 60px;
   padding: 8px;
+}
+
+/* 顶部菜单布局样式 */
+.header-with-menu {
+  height: 64px;
+  padding: 0;
+}
+
+.header-top {
+  height: 64px;
+  padding: 0 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 50px;
+}
+
+.header-logo .logo-text {
+  font-size: 20px;
+  font-weight: bold;
+  color: #18a058;
+  white-space: nowrap;
+}
+
+.header-menu {
+  padding: 0 24px;
+}
+
+.layout-content-top {
+  margin-top: 0;
+  height: calc(100vh - 64px);
+}
+
+/* 暗黑模式适配 */
+:deep(.n-layout.n-layout--static-positioned) {
+  background: var(--n-color);
 }
 </style>
