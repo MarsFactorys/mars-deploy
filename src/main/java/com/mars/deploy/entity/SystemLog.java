@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 @Data
 @TableName("t_system_log")
 public class SystemLog {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     private Long userId;

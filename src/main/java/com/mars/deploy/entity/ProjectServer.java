@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 @Data
 @TableName("t_project_server")
 public class ProjectServer {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     private Long projectId;

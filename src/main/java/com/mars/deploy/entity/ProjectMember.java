@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @TableName("t_project_member")
 public class ProjectMember {
     
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     private Long projectId;

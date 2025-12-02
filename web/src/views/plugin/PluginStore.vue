@@ -35,11 +35,11 @@
                   </n-tag>
                 </div>
               </div>
-              
+
               <div class="plugin-description">
                 {{ plugin.description }}
               </div>
-              
+
               <div class="plugin-actions">
                 <n-space>
                   <n-select
@@ -89,79 +89,6 @@
         </n-grid>
       </n-card>
 
-      <!-- 中间件插件 -->
-      <n-card title="📦 中间件服务" size="small">
-        <n-grid :cols="4" :x-gap="12" :y-gap="12">
-          <n-grid-item v-for="plugin in middlewarePlugins" :key="plugin.id">
-            <n-card size="small" hoverable class="plugin-card">
-              <div class="plugin-header">
-                <n-icon :size="32" :color="getPluginColor(plugin.pluginKey)">
-                  <component :is="getPluginIcon(plugin.icon)" />
-                </n-icon>
-                <div class="plugin-info">
-                  <div class="plugin-name">{{ plugin.name }}</div>
-                  <n-tag
-                    v-if="isInstalled(plugin.id)"
-                    :type="getInstallStatus(plugin.id) === 'SUCCESS' ? 'success' : 'warning'"
-                    size="small"
-                  >
-                    {{ getInstallStatus(plugin.id) === 'SUCCESS' ? '已安装' : '安装中' }}
-                  </n-tag>
-                </div>
-              </div>
-              
-              <div class="plugin-description">
-                {{ plugin.description }}
-              </div>
-              
-              <div class="plugin-actions">
-                <n-space>
-                  <n-select
-                    v-model:value="plugin.selectedVersion"
-                    :options="getVersionOptions(plugin.versions)"
-                    size="small"
-                    style="width: 120px"
-                    :disabled="!selectedServerId || isInstalled(plugin.id)"
-                  />
-                  <n-button
-                    v-if="!isInstalled(plugin.id) || getInstallStatus(plugin.id) === 'FAILED'"
-                    type="primary"
-                    size="small"
-                    @click="handleInstall(plugin)"
-                    :disabled="!selectedServerId"
-                    :loading="installing[plugin.id]"
-                  >
-                    {{ getInstallStatus(plugin.id) === 'FAILED' ? '重新安装' : '安装' }}
-                  </n-button>
-                  <n-button
-                    v-else-if="getInstallStatus(plugin.id) === 'SUCCESS'"
-                    type="error"
-                    size="small"
-                    @click="handleUninstall(plugin)"
-                    :loading="uninstalling[plugin.id]"
-                  >
-                    卸载
-                  </n-button>
-                  <n-tag
-                    v-else-if="getInstallStatus(plugin.id) === 'INSTALLING'"
-                    type="warning"
-                    size="small"
-                  >
-                    安装中...
-                  </n-tag>
-                  <n-button
-                    v-if="isInstalled(plugin.id)"
-                    size="small"
-                    @click="showInstallLog(plugin)"
-                  >
-                    日志
-                  </n-button>
-                </n-space>
-              </div>
-            </n-card>
-          </n-grid-item>
-        </n-grid>
-      </n-card>
     </n-spin>
 
     <!-- 日志查看弹窗 -->
@@ -272,7 +199,7 @@ const loadServers = async () => {
       label: server.name,
       value: server.id
     }))
-    
+
     // 默认选择第一个服务器
     if (serverOptions.value.length > 0 && !selectedServerId.value) {
       selectedServerId.value = serverOptions.value[0].value
@@ -289,14 +216,14 @@ const loadPlugins = async () => {
   try {
     loading.value = true
     const data = await getPluginList()
-    
+
     // 处理基础环境插件
     baseEnvPlugins.value = (data.BASE_ENV || []).map(plugin => ({
       ...plugin,
       selectedVersion: plugin.defaultVersion,
       versions: JSON.parse(plugin.versions || '[]')
     }))
-    
+
     // 处理中间件插件
     middlewarePlugins.value = (data.MIDDLEWARE || []).map(plugin => ({
       ...plugin,
@@ -316,7 +243,7 @@ const loadInstalledPlugins = async () => {
     installedPlugins.value = []
     return
   }
-  
+
   try {
     installedPlugins.value = await getInstalledPlugins(selectedServerId.value)
   } catch (error) {
@@ -352,9 +279,9 @@ const handleInstall = async (plugin) => {
     message.warning('请先选择服务器')
     return
   }
-  
+
   const isReinstall = getInstallStatus(plugin.id) === 'FAILED'
-  
+
   dialog.warning({
     title: isReinstall ? '重新安装' : '确认安装',
     content: `确定要${isReinstall ? '重新' : ''}在服务器上安装 ${plugin.name} (${plugin.selectedVersion}) 吗？`,
@@ -363,7 +290,7 @@ const handleInstall = async (plugin) => {
     onPositiveClick: async () => {
       try {
         installing[plugin.id] = true
-        
+
         // 如果是重新安装，先删除旧记录
         if (isReinstall) {
           const oldInstallId = getInstallId(plugin.id)
@@ -372,19 +299,19 @@ const handleInstall = async (plugin) => {
             await new Promise(resolve => setTimeout(resolve, 500))
           }
         }
-        
+
         const installId = await installPlugin({
           serverId: selectedServerId.value,
           pluginId: plugin.id,
           version: plugin.selectedVersion
         })
-        
+
         // 立即打开日志弹窗并连接WebSocket
         currentInstallId.value = installId
         currentLog.value = ''
         logModalVisible.value = true
         connectLogSocket(installId)
-        
+
         message.success(isReinstall ? '重新安装任务已提交' : '安装任务已提交')
       } catch (error) {
         message.error('安装失败：' + error.message)
@@ -398,7 +325,7 @@ const handleInstall = async (plugin) => {
 const handleUninstall = async (plugin) => {
   const installId = getInstallId(plugin.id)
   if (!installId) return
-  
+
   dialog.error({
     title: '确认卸载',
     content: `确定要卸载 ${plugin.name} 吗？`,
@@ -408,13 +335,13 @@ const handleUninstall = async (plugin) => {
       try {
         uninstalling[plugin.id] = true
         await uninstallPlugin(installId)
-        
+
         // 立即打开日志弹窗并连接WebSocket
         currentInstallId.value = installId
         currentLog.value = ''
         logModalVisible.value = true
         connectLogSocket(installId)
-        
+
         message.success('卸载任务已提交')
       } catch (error) {
         message.error('卸载失败：' + error.message)
@@ -428,7 +355,7 @@ const handleUninstall = async (plugin) => {
 const showInstallLog = async (plugin) => {
   const installId = getInstallId(plugin.id)
   if (!installId) return
-  
+
   try {
     const data = await getInstallLog(installId)
     currentLog.value = data.log || '暂无日志'
@@ -445,16 +372,16 @@ const connectLogSocket = (installId) => {
   if (logSocket.value) {
     logSocket.value.close()
   }
-  
+
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
   const wsUrl = `${protocol}//${window.location.host}/ws/plugin/${installId}`
-  
+
   logSocket.value = new WebSocket(wsUrl)
-  
+
   logSocket.value.onopen = () => {
     console.log('WebSocket连接已建立')
   }
-  
+
   logSocket.value.onmessage = (event) => {
     currentLog.value += event.data + '\n'
     // 自动滚动到底部
@@ -465,7 +392,7 @@ const connectLogSocket = (installId) => {
       }
     })
   }
-  
+
   logSocket.value.onclose = () => {
     console.log('WebSocket连接已关闭')
     // 刷新插件列表
@@ -480,7 +407,7 @@ const connectLogSocket = (installId) => {
       })
     }, 1000)
   }
-  
+
   logSocket.value.onerror = (error) => {
     console.error('WebSocket错误', error)
     message.error('日志连接失败')

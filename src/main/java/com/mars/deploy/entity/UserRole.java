@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @TableName("t_user_role")
 public class UserRole {
     
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     private Long userId;

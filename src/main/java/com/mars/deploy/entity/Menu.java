@@ -9,7 +9,7 @@ import java.util.List;
 @TableName("t_menu")
 public class Menu {
     
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     /**

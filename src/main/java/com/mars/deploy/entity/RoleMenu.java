@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 @TableName("t_role_menu")
 public class RoleMenu {
     
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     /**

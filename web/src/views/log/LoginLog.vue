@@ -34,7 +34,7 @@
         </n-popconfirm>
       </n-space>
     </div>
-    
+
     <n-data-table
       :columns="columns"
       :data="dataSource"
@@ -73,7 +73,7 @@ const statusOptions = [
 ]
 
 const columns = [
-  { title: 'ID', key: 'id', width: 80 },
+  { title: 'ID', key: 'id', width: 180 },
   { title: '用户名', key: 'username' },
   { title: 'IP地址', key: 'ipAddress' },
   { title: '浏览器', key: 'browser', width: 100 },
@@ -125,15 +125,15 @@ const loadData = async () => {
       current: pagination.page,
       size: pagination.pageSize
     }
-    
+
     if (searchUsername.value) {
       params.username = searchUsername.value
     }
-    
+
     if (searchStatus.value !== null) {
       params.status = searchStatus.value
     }
-    
+
     const data = await getLoginLogList(params)
     dataSource.value = data.records
     pagination.itemCount = data.total

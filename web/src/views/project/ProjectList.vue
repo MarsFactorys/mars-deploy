@@ -24,24 +24,24 @@
             新增项目
           </n-button>
         </n-space>
-        
+
         <!-- 环境筛选Tab -->
         <n-tabs v-model:value="currentEnv" type="line" @update:value="handleEnvChange">
           <n-tab name="all" tab="全部" />
-          <n-tab 
-            v-for="env in envList" 
-            :key="env" 
-            :name="env" 
-            :tab="getEnvLabel(env)" 
+          <n-tab
+            v-for="env in envList"
+            :key="env"
+            :name="env"
+            :tab="getEnvLabel(env)"
           />
         </n-tabs>
       </n-space>
     </div>
-    
+
     <!-- 项目卡片列表 -->
     <n-spin :show="loading">
       <n-empty v-if="!loading && dataSource.length === 0" description="暂无项目数据" style="margin-top: 60px;" />
-      
+
       <n-grid v-else :x-gap="16" :y-gap="16" :cols="3" responsive="screen">
         <n-gi v-for="project in dataSource" :key="project.id">
           <n-card :bordered="true" hoverable class="project-card">
@@ -55,7 +55,8 @@
                   </n-icon>
                   <div>
                     <div style="font-size: 16px; font-weight: 600;">{{ project.name }}</div>
-                    <n-text depth="3" style="font-size: 12px;">ID:&nbsp;{{project.id}}&nbsp;&nbsp;{{ project.description }}</n-text>
+                    <n-text depth="3" style="font-size: 12px;">ID:&nbsp;{{project.id}}&nbsp</n-text>
+                    <n-text depth="3" style="font-size: 12px;">{{ project.description }}</n-text>
                   </div>
                 </div>
                 <n-tag :type="project.projectType === 'JAVA' ? 'info' : 'success'" size="small">
@@ -63,7 +64,7 @@
                 </n-tag>
               </div>
             </template>
-            
+
             <!-- 卡片内容 -->
             <n-space vertical :size="12">
 
@@ -88,7 +89,7 @@
                 <n-text type="success">{{ project.lastDeployTime }}</n-text>
               </div>
             </n-space>
-            
+
             <!-- 卡片底部操作 -->
             <template #footer>
               <n-space justify="space-between">
@@ -107,20 +108,20 @@
                     </template>
                     确定要部署该项目吗？
                   </n-popconfirm>
-                  
+
                   <!-- 回退版本按钮（仅Java项目） -->
-                  <n-button 
+                  <n-button
                     v-if="(isProjectAdmin || userPermissions.includes('DEVELOPER')) && project.autoDeploy === 1 && project.projectType === 'JAVA'"
-                    secondary 
-                    size="small" 
-                    type="warning" 
+                    secondary
+                    size="small"
+                    type="warning"
                     @click="showRollbackModal(project.id)"
                   >
                     <template #icon><n-icon><TimeSharp /></n-icon></template>
                     回退
                   </n-button>
                 </n-space>
-                
+
                 <!-- 管理按钮组 -->
                 <n-space v-if="canManageProject" :size="6">
                   <n-button secondary size="small" type="warning" @click="showMemberModal(project.id)">
@@ -143,7 +144,7 @@
           </n-card>
         </n-gi>
       </n-grid>
-      
+
       <!-- 分页 -->
       <div v-if="dataSource.length > 0" style="margin-top: 20px; display: flex; justify-content: flex-end;">
         <n-pagination
@@ -157,7 +158,7 @@
         />
       </div>
     </n-spin>
-    
+
     <n-modal
       v-model:show="visible"
       :title="editId ? '编辑项目' : '新增项目'"
@@ -175,46 +176,46 @@
         <n-form-item label="项目名称" path="name">
           <n-input v-model:value="formState.name" placeholder="请输入项目名称" />
         </n-form-item>
-        
+
         <n-form-item label="项目描述" path="description">
           <n-input v-model:value="formState.description" type="textarea" :rows="3" placeholder="请输入项目描述" />
         </n-form-item>
-        
+
         <n-form-item label="Git地址" path="gitUrl">
           <n-input v-model:value="formState.gitUrl" placeholder="https://github.com/xxx/xxx.git" />
         </n-form-item>
-        
+
         <n-form-item label="分支" path="branch">
           <n-input v-model:value="formState.branch" placeholder="master" />
         </n-form-item>
-        
+
         <n-form-item label="Git用户名" path="gitUsername">
           <n-input v-model:value="formState.gitUsername" placeholder="请输入Git用户名（可选）" />
         </n-form-item>
-        
+
         <n-form-item label="Git密码" path="gitPassword">
           <n-input v-model:value="formState.gitPassword" type="password" show-password-on="click" placeholder="请输入Git密码（可选）" />
         </n-form-item>
-        
+
         <n-form-item label="项目类型" path="projectType">
-          <n-select 
-            v-model:value="formState.projectType" 
-            :options="projectTypeOptions" 
+          <n-select
+            v-model:value="formState.projectType"
+            :options="projectTypeOptions"
             placeholder="请选择项目类型"
             @update:value="handleProjectTypeChange"
           />
         </n-form-item>
-        
+
         <n-form-item label="环境" path="env">
-          <n-select 
-            v-model:value="formState.env" 
-            :options="envOptions" 
+          <n-select
+            v-model:value="formState.env"
+            :options="envOptions"
             tag
             filterable
             placeholder="请选择或自定义环境"
           />
         </n-form-item>
-        
+
         <n-form-item label="构建命令" path="buildCommand">
           <n-select
             v-model:value="formState.buildCommand"
@@ -224,7 +225,7 @@
             placeholder="请选择或自定义构建命令"
           />
         </n-form-item>
-        
+
         <n-form-item label="产物路径" path="buildDir">
           <n-select
             v-model:value="formState.buildDir"
@@ -234,35 +235,35 @@
             placeholder="请选择或自定义产物路径"
           />
         </n-form-item>
-        
+
         <n-form-item label="部署服务器" path="serverIds">
-          <n-select 
-            v-model:value="formState.serverIds" 
-            :options="serverOptions" 
+          <n-select
+            v-model:value="formState.serverIds"
+            :options="serverOptions"
             multiple
-            clearable 
-            placeholder="请选择部署服务器（可多选）" 
+            clearable
+            placeholder="请选择部署服务器（可多选）"
           />
         </n-form-item>
-        
+
         <n-form-item label="自动部署" path="autoDeploy">
           <n-radio-group v-model:value="formState.autoDeploy" @update:value="handleAutoDeployChange">
             <n-radio :value="1">是</n-radio>
             <n-radio :value="0">否</n-radio>
           </n-radio-group>
         </n-form-item>
-        
+
         <n-form-item v-if="formState.autoDeploy === 1" label="应用端口" path="appPort">
           <n-input-number v-model:value="formState.appPort" :min="1" :max="65535" placeholder="8080" style="width: 100%" />
         </n-form-item>
-        
+
         <n-form-item v-if="formState.autoDeploy === 1" label="部署目录" path="deployPath">
           <n-input v-model:value="formState.deployPath" placeholder="/home/deploy/" />
           <template #feedback>
             <n-text depth="3" style="font-size: 12px;">服务器上存放应用的目录，默认为 /home/deploy/</n-text>
           </template>
         </n-form-item>
-        
+
         <n-form-item v-if="formState.autoDeploy === 1" label="部署脚本" path="deployScript">
           <n-input
             v-model:value="formState.deployScript"
@@ -272,7 +273,7 @@
           />
         </n-form-item>
       </n-form>
-      
+
       <template #action>
         <n-space>
           <n-button @click="visible = false">取消</n-button>
@@ -280,7 +281,7 @@
         </n-space>
       </template>
     </n-modal>
-    
+
     <!-- 成员管理弹窗 -->
     <n-modal v-model:show="memberVisible" title="项目成员管理" preset="dialog" style="width: 700px" :show-icon="false">
       <n-space vertical>
@@ -288,10 +289,10 @@
           <template #icon><n-icon><AddSharp /></n-icon></template>
           添加成员
         </n-button>
-        
+
         <n-data-table :columns="memberColumns" :data="projectMembers" :pagination="false" />
       </n-space>
-      
+
       <template #action>
         <n-space>
           <n-button @click="memberVisible = false">取消</n-button>
@@ -299,15 +300,15 @@
         </n-space>
       </template>
     </n-modal>
-    
+
     <!-- 版本回退弹窗 -->
     <n-modal v-model:show="rollbackVisible" title="选择要回退的版本" preset="dialog" style="width: 700px" :show-icon="false">
       <n-spin :show="loadingBackups">
         <n-empty v-if="!loadingBackups && backupList.length === 0" description="暂无备份版本" />
-        
+
         <n-list v-else bordered>
-          <n-list-item 
-            v-for="(backup, index) in backupList" 
+          <n-list-item
+            v-for="(backup, index) in backupList"
             :key="index"
             style="cursor: pointer;"
             :class="{ 'selected-backup': selectedBackup === backup.fileName }"
@@ -327,13 +328,13 @@
           </n-list-item>
         </n-list>
       </n-spin>
-      
+
       <template #action>
         <n-space>
           <n-button @click="rollbackVisible = false">取消</n-button>
-          <n-button 
-            type="warning" 
-            :disabled="!selectedBackup" 
+          <n-button
+            type="warning"
+            :disabled="!selectedBackup"
             @click="handleRollback"
           >
             确认回退
@@ -419,7 +420,7 @@ const envOptions = ref([
 
 // 权限计算
 const isAdmin = computed(() => userPermissions.value.includes('ADMIN'))
-const isProjectAdmin = computed(() => 
+const isProjectAdmin = computed(() =>
   userPermissions.value.includes('ADMIN') || userPermissions.value.includes('PROJECT_ADMIN')
 )
 const canManageProject = computed(() => isProjectAdmin.value)
@@ -453,22 +454,22 @@ const rules = {
 const loadData = async () => {
   try {
     loading.value = true
-    
+
     const params = {
       current: pagination.page,
       size: pagination.pageSize
     }
-    
+
     if (searchName.value) {
       params.name = searchName.value
     }
-    
+
     if (currentEnv.value && currentEnv.value !== 'all') {
       params.env = currentEnv.value
     }
-    
+
     const data = await getProjectList(params)
-    
+
     dataSource.value = data.records
     pagination.itemCount = data.total
   } catch (error) {
@@ -505,13 +506,13 @@ const handlePageSizeChange = (pageSize) => {
 const showModal = async (record) => {
   if (record) {
     editId.value = record.id
-    
+
     // 获取项目详情和服务器ID列表
     try {
       const response = await getProject(record.id)
       const project = response.project
       const serverIds = response.serverIds || []
-      
+
       Object.assign(formState, {
         name: project.name || '',
         description: project.description || '',
@@ -559,7 +560,7 @@ const showModal = async (record) => {
 const handleOk = async () => {
   try {
     await formRef.value?.validate()
-    
+
     const submitData = {
       ...formState,
       serverIds: formState.serverIds || [],
@@ -567,7 +568,7 @@ const handleOk = async () => {
       deployPath: formState.deployPath || '/home/deploy/',
       appPort: formState.appPort || 8080
     }
-    
+
     if (editId.value) {
       submitData.id = editId.value
       await updateProject(submitData)
@@ -576,7 +577,7 @@ const handleOk = async () => {
       await addProject(submitData)
       message.success('添加成功')
     }
-    
+
     visible.value = false
     loadData()
   } catch (error) {
@@ -628,7 +629,7 @@ const handleProjectTypeChange = (value) => {
       formState.buildCommand = 'npm install && npm run build'
     }
   }
-  
+
   // 更新部署脚本
   if (formState.autoDeploy === 1) {
     formState.deployScript = generateDefaultDeployScript(value)
@@ -646,7 +647,7 @@ const handleAutoDeployChange = (value) => {
 // 生成默认部署脚本（根据项目类型）
 const generateDefaultDeployScript = (projectType) => {
   const type = projectType || formState.projectType
-  
+
   if (type === 'VUE') {
     // Vue 项目部署脚本（直接上传静态文件）
     return `#!/bin/bash
@@ -669,7 +670,7 @@ if [ -d "\$TARGET_DIR" ]; then
   BACKUP_NAME="\${PROJECT_NAME}_\$(date +%Y%m%d_%H%M%S)"
   mv \$TARGET_DIR \$BACKUP_DIR/\$BACKUP_NAME
   echo "已备份为: \$BACKUP_NAME"
-  
+
   # 保留最近3个备份
   ls -t \$BACKUP_DIR | grep "^\${PROJECT_NAME}_" | tail -n +4 | xargs -I {} rm -rf \$BACKUP_DIR/{}
 fi
@@ -684,7 +685,7 @@ if [ -f "\$DEPLOY_DIR/dist.zip" ]; then
   # 先解压到临时目录
   cd \$DEPLOY_DIR
   unzip -o -q dist.zip
-  
+
   # 检查解压后的结构
   if [ -d "\$DEPLOY_DIR/dist" ]; then
     # 解压后有 dist 目录，复制其内容
@@ -789,11 +790,11 @@ STARTED=false
 (
   tail -f \$LOG_FILE &
   TAIL_PID=\$!
-  
+
   while true; do
     CURRENT_TIME=\$(date +%s)
     ELAPSED=\$((CURRENT_TIME - START_TIME))
-    
+
     # 检查超时
     if [ \$ELAPSED -gt \$TIMEOUT ]; then
       kill \$TAIL_PID 2>/dev/null
@@ -803,7 +804,7 @@ STARTED=false
       echo "请检查日志文件: \$LOG_FILE"
       exit 1
     fi
-    
+
     # 检查端口是否已监听
     if lsof -t -i:\$APP_PORT > /dev/null 2>&1; then
       sleep 2
@@ -811,7 +812,7 @@ STARTED=false
       STARTED=true
       break
     fi
-    
+
     # 检查进程是否还在运行
     if ! ps -p \$NEW_PID > /dev/null 2>&1; then
       kill \$TAIL_PID 2>/dev/null
@@ -821,10 +822,10 @@ STARTED=false
       echo "请检查日志文件: \$LOG_FILE"
       exit 1
     fi
-    
+
     sleep 1
   done
-  
+
   if [ "\$STARTED" = true ]; then
     echo ""
     echo "----------------------------------------"
@@ -865,8 +866,8 @@ const loadUserPermissions = async () => {
 
 // 成员管理相关
 const memberColumns = [
-  { 
-    title: '用户', 
+  {
+    title: '用户',
     key: 'userId',
     render: (row, index) => {
       const userOptions = allUsers.value.map(u => ({
@@ -887,8 +888,8 @@ const memberColumns = [
       )
     }
   },
-  { 
-    title: '角色', 
+  {
+    title: '角色',
     key: 'roleType',
     render: (row, index) => {
       const roleOptions = [
@@ -933,12 +934,12 @@ const memberColumns = [
 
 const showMemberModal = async (projectId) => {
   currentProjectId.value = projectId
-  
+
   try {
     // 加载所有用户
     const userData = await getUserList({ current: 1, size: 100 })
     allUsers.value = userData.records
-    
+
     // 加载项目成员
     const members = await getProjectMembers(projectId)
     projectMembers.value = members.map(m => ({
@@ -946,7 +947,7 @@ const showMemberModal = async (projectId) => {
       roleType: m.roleType,
       user: m.user
     }))
-    
+
     memberVisible.value = true
   } catch (error) {
     message.error('加载成员列表失败')
@@ -973,7 +974,7 @@ const saveMember = async () => {
         userId: m.userId,
         roleType: m.roleType
       }))
-    
+
     await assignProjectMembers(currentProjectId.value, members)
     message.success('保存成功')
     memberVisible.value = false
@@ -986,7 +987,7 @@ const showRollbackModal = async (projectId) => {
   currentProjectId.value = projectId
   selectedBackup.value = null
   rollbackVisible.value = true
-  
+
   try {
     loadingBackups.value = true
     const data = await getBackupList(projectId)
@@ -1004,7 +1005,7 @@ const handleRollback = async () => {
     message.error('请选择要回退的版本')
     return
   }
-  
+
   try {
     const data = await rollbackBuild({
       projectId: currentProjectId.value,

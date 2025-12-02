@@ -41,7 +41,7 @@
         </n-popconfirm>
       </n-space>
     </div>
-    
+
     <n-data-table
       :columns="columns"
       :data="dataSource"
@@ -51,7 +51,7 @@
       @update:page="handlePageChange"
       @update:page-size="handlePageSizeChange"
     />
-    
+
     <!-- 详情弹窗 -->
     <n-modal
       v-model:show="detailVisible"
@@ -125,12 +125,12 @@ const statusOptions = [
 ]
 
 const columns = [
-  { title: 'ID', key: 'id', width: 80 },
+  { title: 'ID', key: 'id', width: 180 },
   { title: '用户名', key: 'username', width: 120 },
   { title: '操作模块', key: 'module', width: 120 },
   { title: '操作类型', key: 'operationType', width: 100 },
-  { 
-    title: '操作描述', 
+  {
+    title: '操作描述',
     key: 'description',
     ellipsis: { tooltip: true }
   },
@@ -184,7 +184,7 @@ const columns = [
                 trigger: () => h(
                   NButton,
                   { text: true, type: 'error', size: 'small' },
-                  { 
+                  {
                     default: () => '删除',
                     icon: () => h('i', { class: 'n-icon' }, [h(TrashSharp)])
                   }
@@ -205,19 +205,19 @@ const loadData = async () => {
       current: pagination.page,
       size: pagination.pageSize
     }
-    
+
     if (searchUsername.value) {
       params.username = searchUsername.value
     }
-    
+
     if (searchModule.value) {
       params.module = searchModule.value
     }
-    
+
     if (searchStatus.value !== null) {
       params.status = searchStatus.value
     }
-    
+
     const data = await getOperationLogList(params)
     dataSource.value = data.records
     pagination.itemCount = data.total

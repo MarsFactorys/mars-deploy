@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 @Data
 @TableName("t_login_log")
 public class LoginLog {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     /**

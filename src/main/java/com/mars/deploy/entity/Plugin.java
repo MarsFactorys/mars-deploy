@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Data
 @TableName("t_plugin")
 public class Plugin {
-    @TableId(type = IdType.AUTO)
+    @TableId(type = IdType.ASSIGN_ID)
     private Long id;
     
     /**
