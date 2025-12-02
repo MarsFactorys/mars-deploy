@@ -55,7 +55,7 @@
                   </n-icon>
                   <div>
                     <div style="font-size: 16px; font-weight: 600;">{{ project.name }}</div>
-                    <n-text depth="3" style="font-size: 12px;">{{ project.description }}</n-text>
+                    <n-text depth="3" style="font-size: 12px;">ID:&nbsp;{{project.id}}&nbsp;&nbsp;{{ project.description }}</n-text>
                   </div>
                 </div>
                 <n-tag :type="project.projectType === 'JAVA' ? 'info' : 'success'" size="small">

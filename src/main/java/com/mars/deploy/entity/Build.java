@@ -38,6 +38,10 @@ public class Build {
     @TableField(exist = false)
     private String projectName;
     
+    // 环境（非数据库字段，从项目中获取）
+    @TableField(exist = false)
+    private String env;
+    
     // 触发人名称（非数据库字段）
     @TableField(exist = false)
     private String triggerByName;

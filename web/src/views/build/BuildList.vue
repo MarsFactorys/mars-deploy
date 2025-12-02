@@ -65,9 +65,42 @@ const pagination = reactive({
   pageSizes: [10, 20, 50]
 })
 
+const getEnvType = (env) => {
+  const map = {
+    'development': 'info',
+    'test': 'warning',
+    'production': 'error'
+  }
+  return map[env] || 'default'
+}
+
+const getEnvText = (env) => {
+  const map = {
+    'development': '开发环境',
+    'test': '测试环境',
+    'production': '生产环境'
+  }
+  return map[env] || env || '-'
+}
+
 const columns = [
-  { title: 'ID', key: 'id', width: 80 },
   { title: '项目名称', key: 'projectName', width: 150 },
+  { 
+    title: '环境', 
+    key: 'env', 
+    width: 100,
+    render: (row) => {
+      if (!row.env) return '-'
+      return h(
+        NTag,
+        {
+          type: getEnvType(row.env),
+          size: 'small'
+        },
+        { default: () => getEnvText(row.env) }
+      )
+    }
+  },
   { 
     title: '状态', 
     key: 'status', 

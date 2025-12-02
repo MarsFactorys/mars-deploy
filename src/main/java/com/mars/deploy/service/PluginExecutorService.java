@@ -194,6 +194,33 @@ public class PluginExecutorService {
      * 执行命令并实时输出日志
      */
     private void executeCommand(Session session, String command, Consumer<String> logConsumer) throws Exception {
+        // 判断是否为多行脚本
+        boolean isMultiLineScript = isShellScript(command);
+        
+        if (isMultiLineScript) {
+            executeShellScript(session, command, logConsumer);
+        } else {
+            executeSingleCommand(session, command, logConsumer);
+        }
+    }
+    
+    /**
+     * 判断是否为多行 shell 脚本
+     */
+    private boolean isShellScript(String command) {
+        if (command == null) {
+            return false;
+        }
+        // 包含换行符、以 shebang 开头、或包含多个命令行
+        return command.contains("\n") 
+            || command.trim().startsWith("#!/")
+            || command.contains("\r\n");
+    }
+    
+    /**
+     * 执行单行命令
+     */
+    private void executeSingleCommand(Session session, String command, Consumer<String> logConsumer) throws Exception {
         Channel channel = null;
         try {
             channel = session.openChannel("exec");
@@ -233,6 +260,175 @@ public class PluginExecutorService {
                 throw new RuntimeException("命令执行失败，退出码: " + exitStatus);
             }
             
+        } finally {
+            if (channel != null && channel.isConnected()) {
+                channel.disconnect();
+            }
+        }
+    }
+    
+    /**
+     * 执行多行 shell 脚本
+     * 将脚本写入服务器临时文件，然后执行
+     */
+    private void executeShellScript(Session session, String script, Consumer<String> logConsumer) throws Exception {
+        // 生成唯一的脚本文件名
+        String scriptFileName = "/tmp/mars_plugin_" + System.currentTimeMillis() + ".sh";
+        
+        logConsumer.accept("[脚本] 检测到多行脚本，准备执行...");
+        
+        try {
+            // 1. 规范化脚本内容（处理 Windows 换行符）
+            String normalizedScript = normalizeScript(script);
+            
+            // 2. 将脚本写入服务器临时文件
+            writeScriptToRemote(session, normalizedScript, scriptFileName, logConsumer);
+            
+            // 3. 设置脚本可执行权限
+            executeSimpleCommand(session, "chmod +x " + scriptFileName);
+            logConsumer.accept("[脚本] 已设置执行权限");
+            
+            // 4. 执行脚本
+            logConsumer.accept("[脚本] 开始执行...");
+            logConsumer.accept("----------------------------------------");
+            
+            Channel channel = null;
+            try {
+                channel = session.openChannel("exec");
+                ChannelExec execChannel = (ChannelExec) channel;
+                
+                // 使用 bash 执行脚本文件
+                execChannel.setCommand("/bin/bash " + scriptFileName);
+                
+                // 获取输出流
+                InputStream in = execChannel.getInputStream();
+                InputStream err = execChannel.getErrStream();
+                
+                execChannel.connect();
+                
+                // 并行读取标准输出和错误输出
+                BufferedReader reader = new BufferedReader(new InputStreamReader(in));
+                BufferedReader errReader = new BufferedReader(new InputStreamReader(err));
+                
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    logConsumer.accept(line);
+                }
+                
+                // 读取错误输出
+                while ((line = errReader.readLine()) != null) {
+                    logConsumer.accept("[STDERR] " + line);
+                }
+                
+                // 等待命令执行完成
+                while (!execChannel.isClosed()) {
+                    Thread.sleep(100);
+                }
+                
+                logConsumer.accept("----------------------------------------");
+                
+                // 检查退出码
+                int exitStatus = execChannel.getExitStatus();
+                if (exitStatus != 0) {
+                    throw new RuntimeException("脚本执行失败，退出码: " + exitStatus);
+                }
+                
+                logConsumer.accept("[脚本] 执行成功");
+                
+            } finally {
+                if (channel != null && channel.isConnected()) {
+                    channel.disconnect();
+                }
+            }
+            
+        } finally {
+            // 5. 清理临时脚本文件
+            try {
+                executeSimpleCommand(session, "rm -f " + scriptFileName);
+                logConsumer.accept("[脚本] 已清理临时文件");
+            } catch (Exception e) {
+                log.warn("清理临时脚本文件失败: {}", e.getMessage());
+            }
+        }
+    }
+    
+    /**
+     * 规范化脚本内容
+     * 处理 Windows 换行符，确保脚本在 Linux 上正常执行
+     */
+    private String normalizeScript(String script) {
+        if (script == null) {
+            return "";
+        }
+        // 将 Windows 换行符转换为 Unix 换行符
+        String normalized = script.replace("\r\n", "\n").replace("\r", "\n");
+        
+        // 确保脚本以换行符结尾
+        if (!normalized.endsWith("\n")) {
+            normalized += "\n";
+        }
+        
+        // 如果脚本没有 shebang，添加一个
+        if (!normalized.trim().startsWith("#!")) {
+            normalized = "#!/bin/bash\n" + normalized;
+        }
+        
+        return normalized;
+    }
+    
+    /**
+     * 将脚本写入远程服务器
+     */
+    private void writeScriptToRemote(Session session, String script, String remoteFilePath, Consumer<String> logConsumer) throws Exception {
+        // 使用 cat 和 heredoc 将脚本写入文件
+        // 使用 base64 编码避免特殊字符问题
+        String base64Script = java.util.Base64.getEncoder().encodeToString(script.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        
+        String writeCommand = "echo '" + base64Script + "' | base64 -d > " + remoteFilePath;
+        
+        Channel channel = null;
+        try {
+            channel = session.openChannel("exec");
+            ChannelExec execChannel = (ChannelExec) channel;
+            
+            execChannel.setCommand(writeCommand);
+            execChannel.connect();
+            
+            // 等待命令执行完成
+            while (!execChannel.isClosed()) {
+                Thread.sleep(100);
+            }
+            
+            int exitStatus = execChannel.getExitStatus();
+            if (exitStatus != 0) {
+                throw new RuntimeException("写入脚本文件失败，退出码: " + exitStatus);
+            }
+            
+            logConsumer.accept("[脚本] 已上传脚本到服务器: " + remoteFilePath);
+            
+        } finally {
+            if (channel != null && channel.isConnected()) {
+                channel.disconnect();
+            }
+        }
+    }
+    
+    /**
+     * 执行简单命令（不关心输出）
+     */
+    private void executeSimpleCommand(Session session, String command) throws Exception {
+        Channel channel = null;
+        try {
+            channel = session.openChannel("exec");
+            ChannelExec execChannel = (ChannelExec) channel;
+            
+            execChannel.setCommand(command);
+            execChannel.connect();
+            
+            // 等待命令执行完成
+            while (!execChannel.isClosed()) {
+                Thread.sleep(100);
+            }
         } finally {
             if (channel != null && channel.isConnected()) {
                 channel.disconnect();

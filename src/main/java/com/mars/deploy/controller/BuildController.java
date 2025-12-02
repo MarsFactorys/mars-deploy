@@ -61,13 +61,14 @@ public class BuildController {
         
         Page<Build> buildPage = buildService.page(page, wrapper);
         
-        // 填充项目名称和触发人名称
+        // 填充项目名称、环境和触发人名称
         buildPage.getRecords().forEach(build -> {
-            // 填充项目名称
+            // 填充项目名称和环境
             if (build.getProjectId() != null) {
                 Project project = projectService.getById(build.getProjectId());
                 if (project != null) {
                     build.setProjectName(project.getName());
+                    build.setEnv(project.getEnv());
                 }
             }
             
@@ -94,11 +95,12 @@ public class BuildController {
         Build build = buildService.getById(id);
         
         if (build != null) {
-            // 填充项目名称
+            // 填充项目名称和环境
             if (build.getProjectId() != null) {
                 Project project = projectService.getById(build.getProjectId());
                 if (project != null) {
                     build.setProjectName(project.getName());
+                    build.setEnv(project.getEnv());
                 }
             }
             

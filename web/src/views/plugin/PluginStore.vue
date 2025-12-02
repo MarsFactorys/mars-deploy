@@ -205,6 +205,7 @@ import {
   GitBranchSharp,
   CodeSharp,
   LogoNodejs,
+  ShieldCheckmarkSharp,
   LogoDocker,
   LogoPython,
   ConstructSharp,
@@ -239,6 +240,7 @@ const getPluginIcon = (iconName) => {
     LogoDocker,
     LogoPython,
     ConstructSharp,
+    ShieldCheckmarkSharp,
     ServerSharp
   }
   return iconMap[iconName] || ServerSharp
